@@ -1,0 +1,2509 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>時間小達人：24小時報時大挑戰</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入繁體中文圓潤無襯線字體與等寬數字鐘字體 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        /* 全域柔和校園粉彩背景與字體設定 */
+        body {
+            font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #fef9c3 52%, #dcfce7 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 數字鐘等寬字體 */
+        .mono-clock {
+            font-family: 'Share Tech Mono', ui-monospace, SFMono-Regular, monospace;
+        }
+
+        /* 立體鬧鐘外殼質感 */
+        .clock-shell {
+            box-shadow: inset 0 5px 10px rgba(255, 255, 255, 0.72),
+                        inset 0 -6px 10px rgba(15, 23, 42, 0.14),
+                        0 12px 22px -6px rgba(15, 23, 42, 0.16);
+        }
+
+        /* 淺色高對比數字鐘面板（冰藍白底、深藍黑字、清晰護眼） */
+        .clock-screen-light {
+            background: linear-gradient(180deg, #f0f7ff 0%, #ffffff 62%, #f0f9ff 100%);
+            box-shadow: inset 0 3px 8px rgba(14, 116, 144, 0.10);
+        }
+
+        /* 冒號柔和閃爍動畫 */
+        @keyframes blinkColon {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0.35; }
+        }
+        .colon-blink {
+            animation: blinkColon 1.2s infinite;
+        }
+
+        /* 答錯搖晃回饋動畫 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-9px); }
+            40% { transform: translateX(9px); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.42s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        /* +1 題浮動動畫 */
+        @keyframes floatUpFade {
+            0% { opacity: 0; transform: translateY(10px) scale(0.7); }
+            20% { opacity: 1; transform: translateY(-6px) scale(1.18); }
+            75% { opacity: 1; transform: translateY(-28px) scale(1.05); }
+            100% { opacity: 0; transform: translateY(-48px) scale(0.95); }
+        }
+        .animate-plus-one {
+            animation: floatUpFade 1.55s ease-out forwards;
+        }
+
+        /* 彈跳進場動畫 */
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.93); }
+            70% { transform: scale(1.02); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        .animate-pop {
+            animation: popIn 0.28s ease-out forwards;
+        }
+
+        /* 立體按鈕按壓效果 */
+        .btn-3d {
+            transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+        }
+        .btn-3d:active:not(:disabled) {
+            transform: translateY(2px);
+        }
+
+        /* 隱藏超窄螢幕橫向微捲軸 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* 過關彩紙慶祝畫布 */
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 60;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-sky-200">
+    <!-- 過關彩紙慶祝畫布 -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- 主版面容器 -->
+    <div class="max-w-4xl mx-auto px-2.5 sm:px-5 py-3 sm:py-5 flex flex-col min-h-screen">
+
+        <!-- 頂部標題、四關切換列與進度條 -->
+        <header class="bg-white/95 backdrop-blur rounded-3xl shadow-md border-2 border-sky-200 p-3.5 sm:p-4 mb-4">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2.5 sm:gap-3">
+                    <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-500 flex items-center justify-center text-2xl shadow-inner border-2 border-sky-200 shrink-0">
+                        ⏰
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-2xl font-black text-sky-950 tracking-tight leading-tight">
+                            時間小達人：24小時報時大挑戰
+                        </h1>
+                        <p class="text-xs sm:text-sm font-bold text-slate-500">
+                            小學三年級互動練習・答錯自動加 1 題・完成改正才可進入下一題
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 報時小錦囊按鈕（預設關閉）與音效開關 -->
+                <div class="flex items-center gap-2 ml-auto">
+                    <button id="btn-guide" type="button"
+                        class="btn-3d min-h-[44px] flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-xs sm:text-sm border-b-4 border-amber-600 shadow-sm cursor-pointer">
+                        <span>📖</span>
+                        <span>報時小錦囊</span>
+                    </button>
+                    <button id="btn-sound" type="button" aria-label="開啟或關閉音效"
+                        class="btn-3d w-11 h-11 flex items-center justify-center rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-800 text-lg border-b-4 border-sky-300 shadow-sm cursor-pointer"
+                        title="開啟／關閉音效">
+                        🔊
+                    </button>
+                </div>
+            </div>
+
+            <!-- 四大關卡導覽切換列（顯示題數標籤與已過關徽章） -->
+            <nav aria-label="關卡選擇" class="mt-3.5 grid grid-cols-2 lg:grid-cols-4 gap-2">
+                <button id="tab-level-1" type="button" data-level="1"
+                    class="level-tab btn-3d min-h-[60px] flex flex-col justify-between px-3 py-2.5 rounded-2xl border-2 border-b-4 text-left cursor-pointer">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="font-black text-xs sm:text-sm">🔢 第一關：數字鐘</span>
+                        <span class="px-1.5 py-0.5 rounded-full bg-black/10 text-[10px] font-black shrink-0">10題</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-1 mt-1">
+                        <span class="text-[11px] font-bold opacity-85 truncate">24小時制 ➔ 上午/下午</span>
+                        <span id="badge-clear-1" class="hidden px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black shrink-0">✅ 已過關</span>
+                    </div>
+                </button>
+
+                <button id="tab-level-2" type="button" data-level="2"
+                    class="level-tab btn-3d min-h-[60px] flex flex-col justify-between px-3 py-2.5 rounded-2xl border-2 border-b-4 text-left cursor-pointer">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="font-black text-xs sm:text-sm">☀️ 第二關：12小時報時</span>
+                        <span class="px-1.5 py-0.5 rounded-full bg-black/10 text-[10px] font-black shrink-0">10題</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-1 mt-1">
+                        <span class="text-[11px] font-bold opacity-85 truncate">上午/下午 ➔ 24小時制</span>
+                        <span id="badge-clear-2" class="hidden px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black shrink-0">✅ 已過關</span>
+                    </div>
+                </button>
+
+                <button id="tab-level-3" type="button" data-level="3"
+                    class="level-tab btn-3d min-h-[60px] flex flex-col justify-between px-3 py-2.5 rounded-2xl border-2 border-b-4 text-left cursor-pointer">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="font-black text-xs sm:text-sm">🕰️ 第三關：時鐘情景與 a.m./p.m.</span>
+                        <span class="px-1.5 py-0.5 rounded-full bg-black/10 text-[10px] font-black shrink-0">20題</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-1 mt-1">
+                        <span class="text-[11px] font-bold opacity-85 truncate">時鐘情景＋a.m./p.m. ➔ 24時</span>
+                        <span id="badge-clear-3" class="hidden px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black shrink-0">✅ 已過關</span>
+                    </div>
+                </button>
+
+                <button id="tab-level-4" type="button" data-level="4"
+                    class="level-tab btn-3d min-h-[60px] flex flex-col justify-between px-3 py-2.5 rounded-2xl border-2 border-b-4 text-left cursor-pointer">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="font-black text-xs sm:text-sm">🔤 第四關：轉為 a.m./p.m.</span>
+                        <span class="px-1.5 py-0.5 rounded-full bg-black/10 text-[10px] font-black shrink-0">10題</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-1 mt-1">
+                        <span class="text-[11px] font-bold opacity-85 truncate">24小時制 ➔ a.m./p.m.</span>
+                        <span id="badge-clear-4" class="hidden px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black shrink-0">✅ 已過關</span>
+                    </div>
+                </button>
+            </nav>
+
+            <!-- 進度條與即時答題統計 -->
+            <div class="mt-3.5 pt-3 border-t-2 border-dashed border-sky-100">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold mb-1.5">
+                    <div class="flex items-center gap-2 relative">
+                        <span class="text-slate-600">目前進度：</span>
+                        <span id="progress-text" class="text-sky-800 bg-sky-50 px-2.5 py-0.5 rounded-xl border border-sky-200">
+                            第 1 / 10 題
+                        </span>
+                        <!-- +1 題浮動動畫容器 -->
+                        <div id="plus-one-container" class="absolute -top-2 -right-24 pointer-events-none z-20"></div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span>⭐ 一次答對：</span>
+                            <span id="first-try-count" class="font-black">0</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-200">
+                            <span>➕ 加題：</span>
+                            <span id="penalty-count" class="font-black">0</span>
+                        </span>
+                    </div>
+                </div>
+                <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200 p-0.5">
+                    <div id="progress-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-400 to-sky-400 transition-all duration-500 ease-out" style="width: 0%;"></div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 主要作答卡片（乾淨無常駐靜態提示欄） -->
+        <main id="game-card" class="flex-1 bg-white/95 backdrop-blur rounded-3xl shadow-xl border-2 border-emerald-200 p-4 sm:p-6 flex flex-col justify-between relative">
+
+            <!-- 題號與題型標籤列 -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span id="question-number-badge" class="px-3 py-1 rounded-2xl bg-sky-500 text-white font-black text-xs sm:text-sm shadow-sm">
+                        第 1 / 10 題
+                    </span>
+                    <span id="question-type-badge" class="px-3 py-1 rounded-2xl bg-sky-100 text-sky-800 font-bold text-xs sm:text-sm border border-sky-200">
+                        第一關：數字鐘
+                    </span>
+                </div>
+                <span id="correction-status-badge" class="hidden px-3 py-1 rounded-2xl bg-rose-100 text-rose-700 font-black text-xs sm:text-sm border border-rose-300 animate-pulse">
+                    ✏️ 改正中（答對才可進入下一題）
+                </span>
+            </div>
+
+            <!-- 題目指導語 -->
+            <p id="question-instruction" class="text-center text-base sm:text-xl font-black text-slate-700 mb-5">
+                看看數字鐘，用「12小時報時制」寫出時間：
+            </p>
+
+            <!-- ========================================================
+                 第一關：數字鐘（24小時制 ➔ 12小時制中文）— 一行過作答，無常駐提示
+                 ======================================================== -->
+            <section id="level-1-section" class="hidden flex-col items-center gap-6 my-auto w-full">
+                <!-- 清晰淺色 24 小時制數字鐘 -->
+                <div class="relative flex flex-col items-center">
+                    <div id="clock-shell-1" class="clock-shell rounded-[2rem] p-3 sm:p-3.5 bg-gradient-to-b from-teal-300 to-teal-500 border-4 border-teal-200 w-64 sm:w-72">
+                        <div class="clock-screen-light rounded-2xl py-3.5 px-5 flex items-center justify-center border-2 border-sky-200/80">
+                            <span id="clock-1-hour" class="mono-clock text-6xl sm:text-7xl font-black text-slate-900 tracking-wider">13</span>
+                            <span class="mono-clock text-6xl sm:text-7xl font-black text-sky-600 mx-1 colon-blink">:</span>
+                            <span id="clock-1-min" class="mono-clock text-6xl sm:text-7xl font-black text-slate-900 tracking-wider">06</span>
+                        </div>
+                    </div>
+                    <div id="clock-feet-1" class="flex justify-between w-44 sm:w-52 -mt-1.5 z-[-1]">
+                        <div class="clock-foot w-8 h-3.5 rounded-b-full bg-teal-600 transform -rotate-12 shadow"></div>
+                        <div class="clock-foot w-8 h-3.5 rounded-b-full bg-teal-600 transform rotate-12 shadow"></div>
+                    </div>
+                </div>
+
+                <!-- 第一關單行作答區（一行過） -->
+                <div class="w-full bg-sky-50/95 rounded-3xl px-2.5 py-4 sm:px-5 sm:py-5 border-2 border-sky-200 shadow-sm overflow-x-auto no-scrollbar">
+                    <div class="flex flex-nowrap items-center justify-center gap-2 sm:gap-3 min-w-max mx-auto">
+                        <!-- 上午 / 下午 切換組 -->
+                        <div class="flex flex-nowrap items-center bg-white p-1 rounded-2xl border-2 border-sky-200 shadow-sm shrink-0 gap-1">
+                            <button type="button" id="btn-am" data-period="AM"
+                                class="btn-3d min-h-[44px] px-2.5 sm:px-4 py-2 rounded-xl bg-white hover:bg-amber-50 text-slate-700 font-black text-sm sm:text-base border-2 border-transparent whitespace-nowrap flex items-center gap-1 cursor-pointer">
+                                <span>☀️</span><span>上午</span>
+                            </button>
+                            <button type="button" id="btn-pm" data-period="PM"
+                                class="btn-3d min-h-[44px] px-2.5 sm:px-4 py-2 rounded-xl bg-white hover:bg-indigo-50 text-slate-700 font-black text-sm sm:text-base border-2 border-transparent whitespace-nowrap flex items-center gap-1 cursor-pointer">
+                                <span>🌙</span><span>下午</span>
+                            </button>
+                        </div>
+
+                        <!-- 小時組 -->
+                        <div class="flex flex-nowrap items-center gap-1 bg-white p-1 sm:p-1.5 rounded-2xl border-2 border-sky-200 shadow-sm shrink-0">
+                            <button type="button" data-step="l1-hour" data-delta="-1" aria-label="小時減一"
+                                class="step-btn btn-3d w-9 h-11 sm:w-11 sm:h-11 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-black text-lg sm:text-xl border-b-2 border-sky-300 cursor-pointer flex items-center justify-center">−</button>
+                            <input id="input-1-hour" type="text" inputmode="numeric" maxlength="2" placeholder="時" autocomplete="off"
+                                class="w-12 sm:w-16 h-11 text-center text-xl sm:text-2xl font-black text-slate-900 bg-sky-50/70 rounded-xl border-2 border-sky-200 focus:border-sky-500 focus:bg-white focus:outline-none">
+                            <button type="button" data-step="l1-hour" data-delta="1" aria-label="小時加一"
+                                class="step-btn btn-3d w-9 h-11 sm:w-11 sm:h-11 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-black text-lg sm:text-xl border-b-2 border-sky-300 cursor-pointer flex items-center justify-center">+</button>
+                            <span class="font-black text-base sm:text-xl text-slate-700 px-1">時</span>
+                        </div>
+
+                        <!-- 分鐘組 -->
+                        <div class="flex flex-nowrap items-center gap-1 bg-white p-1 sm:p-1.5 rounded-2xl border-2 border-sky-200 shadow-sm shrink-0">
+                            <button type="button" data-step="l1-min" data-delta="-1" aria-label="分鐘減一"
+                                class="step-btn btn-3d w-9 h-11 sm:w-11 sm:h-11 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-black text-lg sm:text-xl border-b-2 border-sky-300 cursor-pointer flex items-center justify-center">−</button>
+                            <input id="input-1-min" type="text" inputmode="numeric" maxlength="2" placeholder="分" autocomplete="off"
+                                class="w-12 sm:w-16 h-11 text-center text-xl sm:text-2xl font-black text-slate-900 bg-sky-50/70 rounded-xl border-2 border-sky-200 focus:border-sky-500 focus:bg-white focus:outline-none">
+                            <button type="button" data-step="l1-min" data-delta="1" aria-label="分鐘加一"
+                                class="step-btn btn-3d w-9 h-11 sm:w-11 sm:h-11 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-black text-lg sm:text-xl border-b-2 border-sky-300 cursor-pointer flex items-center justify-center">+</button>
+                            <span class="font-black text-base sm:text-xl text-slate-700 px-1">分</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================================
+                 第二關 & 第三關 題目區 ＋ 淺色高對比 24小時制數字鐘作答區（無常駐提示）
+                 ======================================================== -->
+            <section id="level-23-section" class="hidden flex-col items-center gap-5 my-auto w-full">
+
+                <!-- 第二關題目：12小時中文報時卡片 -->
+                <div id="l2-prompt-wrap" class="hidden w-full max-w-lg">
+                    <div id="l2-prompt-card" class="rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 border-2 border-amber-300 shadow-sm flex items-center justify-center gap-4">
+                        <div id="l2-time-icon" class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/95 border-2 border-amber-200 flex items-center justify-center text-4xl sm:text-5xl shadow-inner shrink-0">
+                            ☀️
+                        </div>
+                        <div class="text-left">
+                            <div id="l2-period-tag" class="text-xs sm:text-sm font-black text-amber-700 mb-0.5">
+                                12小時報時制
+                            </div>
+                            <div id="l2-prompt-text" class="text-2xl sm:text-4xl font-black text-slate-900 tracking-wide">
+                                下午 1 時 6 分
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 第三關 A 型題目：英文 a.m. / p.m. 卡片 -->
+                <div id="l3-ampm-wrap" class="hidden flex-col items-center w-full">
+                    <div class="clock-shell rounded-[2rem] p-3 sm:p-3.5 bg-gradient-to-b from-orange-300 to-amber-500 border-4 border-amber-200 w-72 sm:w-80">
+                        <div class="clock-screen-light rounded-2xl py-4 px-5 flex items-baseline justify-center gap-2.5 border-2 border-amber-200/80">
+                            <span id="l3-ampm-time" class="mono-clock text-5xl sm:text-6xl font-black text-slate-900 tracking-wide">9:23</span>
+                            <span id="l3-ampm-suffix" class="text-2xl sm:text-3xl font-black text-indigo-700 tracking-tight">a.m.</span>
+                        </div>
+                    </div>
+                    <div class="flex justify-between w-48 sm:w-56 -mt-1.5 z-[-1]">
+                        <div class="w-8 h-3.5 rounded-b-full bg-amber-600 transform -rotate-12 shadow"></div>
+                        <div class="w-8 h-3.5 rounded-b-full bg-amber-600 transform rotate-12 shadow"></div>
+                    </div>
+                </div>
+
+                <!-- 第三關 B 型題目：高精準度大錶面指針時鐘 ＋ 生活情景 SVG 插圖 -->
+                <div id="l3-analog-wrap" class="hidden w-full max-w-2xl">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center bg-gradient-to-br from-sky-50/80 via-white to-emerald-50/70 rounded-3xl p-4 border-2 border-sky-200 shadow-sm">
+                        <!-- 生活情景插圖卡 -->
+                        <div class="flex flex-col items-center bg-white rounded-2xl p-3 border-2 border-sky-100 shadow-inner">
+                            <div id="l3-scene-svg" class="w-full max-w-[270px] aspect-[260/175] rounded-xl overflow-hidden border border-slate-100"></div>
+                            <div id="l3-scene-caption" class="mt-2.5 px-3.5 py-1 rounded-xl bg-amber-100 text-amber-950 font-black text-base sm:text-lg border border-amber-200">
+                                吃午飯
+                            </div>
+                        </div>
+
+                        <!-- 高精準度 60 刻度指針時鐘（240×240 精細繪製） -->
+                        <div class="flex flex-col items-center justify-center bg-white rounded-2xl p-3 border-2 border-emerald-100 shadow-inner">
+                            <div id="l3-analog-svg" class="w-56 h-56 sm:w-60 sm:h-60"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 第二關 & 第三關共用答案區：淺色高對比 24 小時制數字鐘 -->
+                <div class="relative flex flex-col items-center w-full max-w-sm">
+                    <div id="clock-shell-24" class="clock-shell rounded-[2.2rem] p-3 sm:p-4 bg-gradient-to-b from-sky-300 to-blue-400 border-4 border-sky-200 w-full">
+                        <div class="clock-screen-light rounded-2xl py-4 px-4 sm:px-6 border-2 border-sky-200 flex items-center justify-center gap-2.5 sm:gap-3.5">
+                            <!-- 小時欄 HH -->
+                            <div class="flex flex-col items-center gap-2">
+                                <button type="button" data-step="l24-hour" data-delta="1" aria-label="小時加一"
+                                    class="step-btn btn-3d w-24 sm:w-28 h-11 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-black text-lg border-b-2 border-sky-300 cursor-pointer flex items-center justify-center">
+                                    ▲
+                                </button>
+                                <input id="input-24-hour" type="text" inputmode="numeric" maxlength="2" placeholder="00" autocomplete="off"
+                                    class="mono-clock w-24 sm:w-28 h-16 sm:h-20 text-center text-5xl sm:text-6xl font-black text-slate-900 bg-white rounded-2xl border-2 border-sky-300 focus:border-sky-500 focus:ring-4 focus:ring-sky-100 focus:outline-none tracking-wider placeholder:text-slate-300 shadow-inner">
+                                <button type="button" data-step="l24-hour" data-delta="-1" aria-label="小時減一"
+                                    class="step-btn btn-3d w-24 sm:w-28 h-11 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-black text-lg border-b-2 border-sky-300 cursor-pointer flex items-center justify-center">
+                                    ▼
+                                </button>
+                                <span class="text-xs sm:text-sm font-black text-slate-600">時</span>
+                            </div>
+
+                            <!-- 冒號 -->
+                            <span class="mono-clock text-5xl sm:text-6xl font-black text-sky-600 pb-7 colon-blink">:</span>
+
+                            <!-- 分鐘欄 MM -->
+                            <div class="flex flex-col items-center gap-2">
+                                <button type="button" data-step="l24-min" data-delta="1" aria-label="分鐘加一"
+                                    class="step-btn btn-3d w-24 sm:w-28 h-11 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-black text-lg border-b-2 border-sky-300 cursor-pointer flex items-center justify-center">
+                                    ▲
+                                </button>
+                                <input id="input-24-min" type="text" inputmode="numeric" maxlength="2" placeholder="00" autocomplete="off"
+                                    class="mono-clock w-24 sm:w-28 h-16 sm:h-20 text-center text-5xl sm:text-6xl font-black text-slate-900 bg-white rounded-2xl border-2 border-sky-300 focus:border-sky-500 focus:ring-4 focus:ring-sky-100 focus:outline-none tracking-wider placeholder:text-slate-300 shadow-inner">
+                                <button type="button" data-step="l24-min" data-delta="-1" aria-label="分鐘減一"
+                                    class="step-btn btn-3d w-24 sm:w-28 h-11 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-800 font-black text-lg border-b-2 border-sky-300 cursor-pointer flex items-center justify-center">
+                                    ▼
+                                </button>
+                                <span class="text-xs sm:text-sm font-black text-slate-600">分</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="clock-feet-24" class="flex justify-between w-52 sm:w-60 -mt-1.5 z-[-1]">
+                        <div class="clock-foot w-9 h-3.5 rounded-b-full bg-blue-500 transform -rotate-12 shadow"></div>
+                        <div class="clock-foot w-9 h-3.5 rounded-b-full bg-blue-500 transform rotate-12 shadow"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ========================================================
+                 第四關：轉為 a.m./p.m.（24小時制 ➔ 12小時制 a.m./p.m.）— 一行過作答，無常駐提示
+                 ======================================================== -->
+            <section id="level-4-section" class="hidden flex-col items-center gap-6 my-auto w-full">
+                <!-- 清晰淺色 24 小時制數字鐘 -->
+                <div class="relative flex flex-col items-center">
+                    <div id="clock-shell-4" class="clock-shell rounded-[2rem] p-3 sm:p-3.5 bg-gradient-to-b from-indigo-300 to-purple-500 border-4 border-indigo-200 w-64 sm:w-72">
+                        <div class="clock-screen-light rounded-2xl py-3.5 px-5 flex items-center justify-center border-2 border-indigo-200/80">
+                            <span id="clock-4-hour" class="mono-clock text-6xl sm:text-7xl font-black text-slate-900 tracking-wider">00</span>
+                            <span class="mono-clock text-6xl sm:text-7xl font-black text-indigo-600 mx-1 colon-blink">:</span>
+                            <span id="clock-4-min" class="mono-clock text-6xl sm:text-7xl font-black text-slate-900 tracking-wider">14</span>
+                        </div>
+                    </div>
+                    <div id="clock-feet-4" class="flex justify-between w-44 sm:w-52 -mt-1.5 z-[-1]">
+                        <div class="clock-foot w-8 h-3.5 rounded-b-full bg-indigo-600 transform -rotate-12 shadow"></div>
+                        <div class="clock-foot w-8 h-3.5 rounded-b-full bg-indigo-600 transform rotate-12 shadow"></div>
+                    </div>
+                </div>
+
+                <!-- 第四關單行作答區（一行過） -->
+                <div class="w-full bg-indigo-50/90 rounded-3xl px-2.5 py-4 sm:px-5 sm:py-5 border-2 border-indigo-200 shadow-sm overflow-x-auto no-scrollbar">
+                    <div class="flex flex-nowrap items-center justify-center gap-1.5 sm:gap-2.5 min-w-max mx-auto">
+                        <!-- 小時組 -->
+                        <div class="flex flex-nowrap items-center gap-1 bg-white p-1 sm:p-1.5 rounded-2xl border-2 border-indigo-200 shadow-sm shrink-0">
+                            <button type="button" data-step="l4-hour" data-delta="-1" aria-label="小時減一"
+                                class="step-btn btn-3d w-9 h-11 sm:w-11 sm:h-11 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-black text-lg sm:text-xl border-b-2 border-indigo-300 cursor-pointer flex items-center justify-center">−</button>
+                            <input id="input-4-hour" type="text" inputmode="numeric" maxlength="2" placeholder="時" autocomplete="off"
+                                class="w-12 sm:w-16 h-11 text-center text-xl sm:text-2xl font-black text-slate-900 bg-indigo-50/60 rounded-xl border-2 border-indigo-200 focus:border-indigo-500 focus:bg-white focus:outline-none">
+                            <button type="button" data-step="l4-hour" data-delta="1" aria-label="小時加一"
+                                class="step-btn btn-3d w-9 h-11 sm:w-11 sm:h-11 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-black text-lg sm:text-xl border-b-2 border-indigo-300 cursor-pointer flex items-center justify-center">+</button>
+                        </div>
+
+                        <!-- 冒號 -->
+                        <span class="mono-clock text-3xl sm:text-4xl font-black text-indigo-700 px-0.5">:</span>
+
+                        <!-- 分鐘組 -->
+                        <div class="flex flex-nowrap items-center gap-1 bg-white p-1 sm:p-1.5 rounded-2xl border-2 border-indigo-200 shadow-sm shrink-0">
+                            <button type="button" data-step="l4-min" data-delta="-1" aria-label="分鐘減一"
+                                class="step-btn btn-3d w-9 h-11 sm:w-11 sm:h-11 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-black text-lg sm:text-xl border-b-2 border-indigo-300 cursor-pointer flex items-center justify-center">−</button>
+                            <input id="input-4-min" type="text" inputmode="numeric" maxlength="2" placeholder="分" autocomplete="off"
+                                class="w-12 sm:w-16 h-11 text-center text-xl sm:text-2xl font-black text-slate-900 bg-indigo-50/60 rounded-xl border-2 border-indigo-200 focus:border-indigo-500 focus:bg-white focus:outline-none">
+                            <button type="button" data-step="l4-min" data-delta="1" aria-label="分鐘加一"
+                                class="step-btn btn-3d w-9 h-11 sm:w-11 sm:h-11 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-black text-lg sm:text-xl border-b-2 border-indigo-300 cursor-pointer flex items-center justify-center">+</button>
+                        </div>
+
+                        <!-- a.m. / p.m. 切換組 -->
+                        <div class="flex flex-nowrap items-center bg-white p-1 rounded-2xl border-2 border-indigo-200 shadow-sm shrink-0 gap-1 ml-1">
+                            <button type="button" id="btn-l4-am" data-period="AM"
+                                class="btn-3d min-h-[44px] px-2.5 sm:px-4 py-2 rounded-xl bg-white hover:bg-amber-50 text-slate-700 font-black text-sm sm:text-base border-2 border-transparent whitespace-nowrap flex items-center gap-1 cursor-pointer">
+                                <span>☀️</span><span>a.m.</span>
+                            </button>
+                            <button type="button" id="btn-l4-pm" data-period="PM"
+                                class="btn-3d min-h-[44px] px-2.5 sm:px-4 py-2 rounded-xl bg-white hover:bg-indigo-50 text-slate-700 font-black text-sm sm:text-base border-2 border-transparent whitespace-nowrap flex items-center gap-1 cursor-pointer">
+                                <span>🌙</span><span>p.m.</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 動態回饋區（僅在點選「檢查答案」後顯示，平時完全隱藏） -->
+            <div id="feedback-box" class="hidden mt-5 rounded-2xl p-3.5 sm:p-4 border-2 animate-pop">
+                <div class="flex items-start gap-3">
+                    <div id="feedback-icon" class="text-2xl sm:text-3xl shrink-0">🧐</div>
+                    <div class="flex-1">
+                        <h3 id="feedback-title" class="font-black text-sm sm:text-lg mb-0.5">回饋</h3>
+                        <p id="feedback-message" class="text-xs sm:text-base font-bold leading-relaxed"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部主要操作按鈕 -->
+            <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+                <button id="btn-submit" type="button"
+                    class="btn-3d min-h-[52px] w-full sm:w-auto min-w-[240px] py-3 px-8 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-black text-lg sm:text-xl border-b-4 border-emerald-700 shadow-md cursor-pointer">
+                    ✅ 檢查答案
+                </button>
+                <button id="btn-next" type="button"
+                    class="hidden btn-3d min-h-[52px] w-full sm:w-auto min-w-[240px] py-3 px-8 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-500 hover:from-sky-400 hover:to-blue-400 text-white font-black text-lg sm:text-xl border-b-4 border-blue-700 shadow-md cursor-pointer animate-pop">
+                    下一題 ➔
+                </button>
+            </div>
+        </main>
+
+        <!-- 過關成績結算畫面 -->
+        <section id="result-card" class="hidden flex-1 bg-white/95 backdrop-blur rounded-3xl shadow-xl border-2 border-amber-300 p-6 sm:p-8 flex-col items-center justify-center text-center animate-pop">
+            <div id="result-trophy" class="text-6xl sm:text-7xl mb-3">🏆</div>
+            <h2 id="result-title" class="text-2xl sm:text-3xl font-black text-sky-900 mb-2">恭喜過關！</h2>
+            <p id="result-subtitle" class="text-slate-600 font-bold mb-4">你已完成本關所有題目與改正！</p>
+
+            <!-- 四關全通關大滿貫徽章 -->
+            <div id="master-banner" class="hidden mb-4 px-4 py-2 rounded-2xl bg-gradient-to-r from-amber-100 via-yellow-100 to-emerald-100 border-2 border-amber-300 text-amber-950 font-black text-sm sm:text-base shadow-sm">
+                👑 終極大滿貫！你已通過全部四關，成為真正的「時間小達人」！
+            </div>
+
+            <!-- 星級評價 -->
+            <div id="result-stars" class="flex items-center justify-center gap-2 text-5xl sm:text-6xl mb-6">
+                ⭐⭐⭐
+            </div>
+
+            <!-- 成績統計數據 -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 w-full max-w-xl mb-7">
+                <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-4">
+                    <div class="text-xs sm:text-sm font-bold text-sky-700 mb-1">初始題數 / 總完成</div>
+                    <div id="stat-total" class="text-xl sm:text-2xl font-black text-sky-900">10 / 10 題</div>
+                </div>
+                <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-4">
+                    <div class="text-xs sm:text-sm font-bold text-emerald-700 mb-1">一次答對（準確率）</div>
+                    <div id="stat-first-try" class="text-xl sm:text-2xl font-black text-emerald-900">10 題 (100%)</div>
+                </div>
+                <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl p-4">
+                    <div class="text-xs sm:text-sm font-bold text-rose-700 mb-1">答錯加題數</div>
+                    <div id="stat-penalty" class="text-xl sm:text-2xl font-black text-rose-900">0 題</div>
+                </div>
+            </div>
+
+            <!-- 過關按鈕 -->
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-3 w-full max-w-lg">
+                <button id="btn-restart" type="button"
+                    class="btn-3d min-h-[52px] w-full sm:w-auto flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-amber-950 font-black text-lg border-b-4 border-orange-600 shadow-md cursor-pointer">
+                    🔄 再挑戰一次
+                </button>
+                <button id="btn-next-level" type="button"
+                    class="btn-3d min-h-[52px] w-full sm:w-auto flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 text-white font-black text-lg border-b-4 border-indigo-700 shadow-md cursor-pointer">
+                    挑戰下一關 🚀
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <!-- ========================================================
+         報時小錦囊彈出視窗（預設關閉，供學生主動查閱四關重點）
+         ======================================================== -->
+    <div id="guide-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border-4 border-amber-300 p-4 sm:p-6 animate-pop">
+            <div class="flex items-center justify-between gap-3 pb-3 mb-4 border-b-2 border-amber-100">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-3xl">📖</span>
+                    <h2 class="text-lg sm:text-2xl font-black text-amber-950">報時小錦囊：四關重點整理</h2>
+                </div>
+                <button id="btn-close-guide" type="button" aria-label="關閉小錦囊"
+                    class="w-11 h-11 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-600 font-black text-xl flex items-center justify-center cursor-pointer">
+                    ✕
+                </button>
+            </div>
+
+            <!-- 三種格式書寫規則 -->
+            <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl p-3.5 sm:p-4 mb-4">
+                <h3 class="font-black text-rose-900 text-sm sm:text-base mb-2">⚠️ 三種報時寫法的「補 0」規定</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs sm:text-sm font-bold">
+                    <div class="bg-white rounded-xl p-3 border border-rose-200">
+                        <div class="text-rose-700 font-black mb-1">1. 中文 12小時制（上午/下午）</div>
+                        <p class="text-slate-700">時和分都<strong>不可補 0</strong>；整點讀作「正」（分鐘填 0）。</p>
+                        <p class="text-emerald-700 mt-1">✅ 下午 1 時 6 分、上午 8 時正</p>
+                        <p class="text-rose-600">❌ 下午 1 時 06 分</p>
+                    </div>
+                    <div class="bg-white rounded-xl p-3 border border-indigo-200">
+                        <div class="text-indigo-700 font-black mb-1">2. 英文 12小時制（a.m./p.m.）</div>
+                        <p class="text-slate-700"><strong>小時不補 0</strong>，冒號後的<strong>分鐘必須寫兩位數</strong>。</p>
+                        <p class="text-emerald-700 mt-1">✅ 1:06 p.m.、12:04 a.m.</p>
+                        <p class="text-rose-600">❌ 01:06 p.m.、1:6 p.m.</p>
+                    </div>
+                    <div class="bg-white rounded-xl p-3 border border-sky-200">
+                        <div class="text-sky-700 font-black mb-1">3. 24小時報時制（數字鐘）</div>
+                        <p class="text-slate-700">時和分都<strong>必須寫兩位數（補 0）</strong>，不用寫上午/下午。</p>
+                        <p class="text-emerald-700 mt-1">✅ 00:04、08:05、13:06</p>
+                        <p class="text-rose-600">❌ 0:4、8:5、13:6</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 重點時段對照表 -->
+            <div class="overflow-x-auto rounded-2xl border-2 border-slate-200 mb-4">
+                <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                    <thead>
+                        <tr class="bg-amber-100 text-amber-950">
+                            <th class="p-2.5 sm:p-3 font-black">時段</th>
+                            <th class="p-2.5 sm:p-3 font-black">中文 12小時制</th>
+                            <th class="p-2.5 sm:p-3 font-black">英文 a.m./p.m.</th>
+                            <th class="p-2.5 sm:p-3 font-black">24小時制</th>
+                            <th class="p-2.5 sm:p-3 font-black">例子</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 font-bold text-slate-700">
+                        <tr class="bg-rose-50/70">
+                            <td class="p-2.5 sm:p-3 whitespace-nowrap">🌙 半夜／凌晨</td>
+                            <td class="p-2.5 sm:p-3 text-rose-700">上午 12 時多</td>
+                            <td class="p-2.5 sm:p-3 text-rose-700">12:xx a.m.</td>
+                            <td class="p-2.5 sm:p-3 mono-clock text-base text-rose-700">00:xx</td>
+                            <td class="p-2.5 sm:p-3">上午 12 時 14 分 = 12:14 a.m. = <span class="mono-clock text-rose-700">00:14</span></td>
+                        </tr>
+                        <tr class="bg-white">
+                            <td class="p-2.5 sm:p-3 whitespace-nowrap">🌅 上午</td>
+                            <td class="p-2.5 sm:p-3">上午 1～11 時</td>
+                            <td class="p-2.5 sm:p-3">1:xx～11:xx a.m.</td>
+                            <td class="p-2.5 sm:p-3 mono-clock text-base text-sky-700">01:xx～11:xx</td>
+                            <td class="p-2.5 sm:p-3">上午 8 時 7 分 = 8:07 a.m. = <span class="mono-clock text-sky-700">08:07</span></td>
+                        </tr>
+                        <tr class="bg-amber-50/70">
+                            <td class="p-2.5 sm:p-3 whitespace-nowrap">☀️ 中午</td>
+                            <td class="p-2.5 sm:p-3 text-amber-700">下午 12 時多</td>
+                            <td class="p-2.5 sm:p-3 text-amber-700">12:xx p.m.</td>
+                            <td class="p-2.5 sm:p-3 mono-clock text-base text-amber-700">12:xx</td>
+                            <td class="p-2.5 sm:p-3">下午 12 時 23 分 = 12:23 p.m. = <span class="mono-clock text-amber-700">12:23</span></td>
+                        </tr>
+                        <tr class="bg-white">
+                            <td class="p-2.5 sm:p-3 whitespace-nowrap">🌇 下午／晚上</td>
+                            <td class="p-2.5 sm:p-3">下午 1～11 時<br><span class="text-[11px] text-indigo-600">（換24時要＋12）</span></td>
+                            <td class="p-2.5 sm:p-3">1:xx～11:xx p.m.<br><span class="text-[11px] text-indigo-600">（換12時要−12）</span></td>
+                            <td class="p-2.5 sm:p-3 mono-clock text-base text-indigo-700">13:xx～23:xx</td>
+                            <td class="p-2.5 sm:p-3">下午 4 時 38 分 = 4:38 p.m. = <span class="mono-clock text-indigo-700">16:38</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 讀指針時鐘口訣 -->
+            <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3.5 text-xs sm:text-sm font-bold text-emerald-950 mb-4">
+                🕰️ <strong>精準讀指針時鐘方法：</strong>先看情景圖判斷是<strong>上午</strong>還是<strong>下午／晚上</strong>；再看短的<strong>深色時針</strong>剛走過哪個數字，接著看長的<strong>藍色分針</strong>——先算走過的大格（每大格 5 分），再一格一格數小刻度（每小格 1 分），最後換算成 24 小時制！
+            </div>
+
+            <div class="text-center">
+                <button id="btn-close-guide-bottom" type="button"
+                    class="btn-3d min-h-[48px] py-3 px-8 rounded-2xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-base sm:text-lg border-b-4 border-amber-600 cursor-pointer">
+                    明白了，繼續挑戰！👍
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * =====================================================================
+         * 時間小達人：24小時報時大挑戰（香港小學三年級四關卡互動練習）
+         * ---------------------------------------------------------------------
+         * 第一關：數字鐘 (10題) — 24小時制 ➔ 12小時中文報時（一行過作答）
+         * 第二關：12小時報時 (10題) — 12小時中文報時 ➔ 24小時制（淺色數字鐘）
+         * 第三關：時鐘情景與 a.m./p.m. (20題) — 12題指針時鐘+情景（大量非5倍數分鐘）
+         *         ＋ 8題 a.m./p.m. 隨機混排 ➔ 24小時制（淺色數字鐘）
+         * 第四關：轉為 a.m./p.m. (10題) — 24小時制 ➔ 12小時制 a.m./p.m.（一行過作答）
+         * =====================================================================
+         */
+
+        // ==========================================
+        // 1. Web Audio API 輕快音效引擎（無外部音訊檔）
+        // ==========================================
+        const SoundEngine = {
+            ctx: null,
+            muted: false,
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            },
+
+            playTone(freq, duration, type = 'sine', offset = 0, vol = 0.14) {
+                if (this.muted) return;
+                try {
+                    this.init();
+                    if (!this.ctx) return;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    const start = this.ctx.currentTime + offset;
+
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, start);
+
+                    gain.gain.setValueAtTime(0.001, start);
+                    gain.gain.exponentialRampToValueAtTime(vol, start + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + duration + 0.02);
+                } catch (e) {
+                    // 忽略自動播放權限限制
+                }
+            },
+
+            click() {
+                this.playTone(580, 0.05, 'triangle', 0, 0.07);
+            },
+            correct() {
+                this.playTone(523.25, 0.11, 'triangle', 0, 0.14);
+                this.playTone(659.25, 0.11, 'triangle', 0.09, 0.14);
+                this.playTone(783.99, 0.13, 'triangle', 0.18, 0.15);
+                this.playTone(1046.50, 0.25, 'sine', 0.27, 0.15);
+            },
+            corrected() {
+                this.playTone(587.33, 0.11, 'sine', 0, 0.13);
+                this.playTone(739.99, 0.11, 'sine', 0.1, 0.13);
+                this.playTone(880.00, 0.22, 'triangle', 0.2, 0.15);
+            },
+            wrong() {
+                this.playTone(300, 0.14, 'sine', 0, 0.13);
+                this.playTone(230, 0.20, 'triangle', 0.12, 0.13);
+            },
+            victory() {
+                const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+                const times = [0, 0.11, 0.22, 0.34, 0.49, 0.61];
+                const durs  = [0.11, 0.11, 0.11, 0.14, 0.10, 0.42];
+                notes.forEach((n, i) => this.playTone(n, durs[i], 'triangle', times[i], 0.16));
+            }
+        };
+
+        // ==========================================
+        // 2. 過關慶祝彩紙引擎 (Canvas)
+        // ==========================================
+        const ConfettiEngine = {
+            canvas: document.getElementById('confetti-canvas'),
+            ctx: null,
+            particles: [],
+            animId: null,
+            colors: ['#38bdf8', '#fbbf24', '#34d399', '#f472b6', '#818cf8', '#fb7185'],
+
+            resize() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+            },
+            start() {
+                this.ctx = this.canvas.getContext('2d');
+                this.resize();
+                this.particles = [];
+                for (let i = 0; i < 130; i++) {
+                    this.particles.push({
+                        x: Math.random() * this.canvas.width,
+                        y: -20 - Math.random() * 260,
+                        w: 8 + Math.random() * 7,
+                        h: 5 + Math.random() * 6,
+                        color: this.colors[Math.floor(Math.random() * this.colors.length)],
+                        vx: (Math.random() - 0.5) * 3.8,
+                        vy: 2.5 + Math.random() * 4.4,
+                        rot: Math.random() * 360,
+                        vRot: (Math.random() - 0.5) * 9
+                    });
+                }
+                this.stop();
+                this.loop();
+            },
+            loop() {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                let alive = 0;
+                for (const p of this.particles) {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.rot += p.vRot;
+                    if (p.y < this.canvas.height + 30) {
+                        alive++;
+                        this.ctx.save();
+                        this.ctx.translate(p.x, p.y);
+                        this.ctx.rotate((p.rot * Math.PI) / 180);
+                        this.ctx.fillStyle = p.color;
+                        this.ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                        this.ctx.restore();
+                    }
+                }
+                if (alive > 0) {
+                    this.animId = requestAnimationFrame(() => this.loop());
+                } else {
+                    this.stop();
+                }
+            },
+            stop() {
+                if (this.animId) {
+                    cancelAnimationFrame(this.animId);
+                    this.animId = null;
+                }
+                if (this.ctx) this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+            }
+        };
+        window.addEventListener('resize', () => ConfettiEngine.resize());
+
+        // ==========================================
+        // 3. 第三關：16 款原創生活情景 SVG 與 60 刻度高精準指針時鐘 SVG
+        // ==========================================
+
+        /**
+         * 16 款風格統一、時段清晰無歧義的原創生活情景插圖庫
+         * 涵蓋 8 款上午（含深夜熟睡 00:xx）＋ 8 款下午/晚上，確保 12 題情景全不重複並有 4 款備用
+         */
+        const LIFE_SCENES = [
+            {
+                id: 'midnight_sleep',
+                caption: '深夜熟睡',
+                period: 'AM',
+                hours24: [0],
+                periodHint: '窗外是黑夜和彎月，正在深夜熟睡，屬於「上午 12 時多」（凌晨 00 時）',
+                svg: `
+                    <svg viewBox="0 0 260 175" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="260" height="175" fill="#1e293b"/>
+                        <rect x="0" y="0" width="260" height="134" fill="#334155"/>
+                        <rect x="0" y="134" width="260" height="41" fill="#475569"/>
+                        <!-- 星空彎月窗戶 -->
+                        <rect x="148" y="16" width="90" height="72" rx="6" fill="#0f172a" stroke="#cbd5e1" stroke-width="5"/>
+                        <path d="M206 30 A16 16 0 1 0 222 50 A12 12 0 1 1 206 30 Z" fill="#fde047"/>
+                        <circle cx="168" cy="34" r="2.2" fill="#fef08a"/>
+                        <circle cx="182" cy="50" r="1.8" fill="#ffffff"/>
+                        <circle cx="164" cy="64" r="2" fill="#fef08a"/>
+                        <circle cx="214" cy="68" r="2" fill="#ffffff"/>
+                        <line x1="193" y1="16" x2="193" y2="88" stroke="#cbd5e1" stroke-width="3"/>
+                        <line x1="148" y1="52" x2="238" y2="52" stroke="#cbd5e1" stroke-width="3"/>
+                        <!-- 關閉的床頭燈 -->
+                        <rect x="206" y="114" width="34" height="32" rx="3" fill="#64748b"/>
+                        <path d="M214 114 L218 98 L228 98 L232 114 Z" fill="#94a3b8"/>
+                        <!-- 睡床與熟睡小朋友 -->
+                        <rect x="18" y="96" width="14" height="58" rx="4" fill="#78350f"/>
+                        <rect x="18" y="124" width="166" height="24" rx="5" fill="#92400e"/>
+                        <rect x="174" y="114" width="12" height="40" rx="4" fill="#78350f"/>
+                        <rect x="34" y="106" width="38" height="20" rx="9" fill="#f8fafc"/>
+                        <circle cx="56" cy="108" r="15" fill="#fed7aa"/>
+                        <path d="M42 104 Q56 89 70 104" fill="#451a03"/>
+                        <path d="M51 110 Q55 113 59 110" stroke="#451a03" stroke-width="2" fill="none" stroke-linecap="round"/>
+                        <path d="M62 110 Q66 113 69 110" stroke="#451a03" stroke-width="2" fill="none" stroke-linecap="round"/>
+                        <path d="M68 106 Q125 96 174 114 L174 134 L68 134 Z" fill="#60a5fa"/>
+                        <path d="M68 106 Q80 104 86 114 L86 134 L68 134 Z" fill="#bfdbfe"/>
+                        <text x="80" y="76" fill="#fde047" font-size="16" font-weight="900" font-family="sans-serif">Z</text>
+                        <text x="96" y="60" fill="#fde047" font-size="20" font-weight="900" font-family="sans-serif">z</text>
+                        <text x="114" y="44" fill="#fef08a" font-size="24" font-weight="900" font-family="sans-serif">Z</text>
+                    </svg>`
+            },
+            {
+                id: 'sunrise',
+                caption: '清晨看日出',
+                period: 'AM',
+                hours24: [5],
+                periodHint: '太陽剛從海平面升起，清晨看日出屬於「上午」時間',
+                svg: `
+                    <svg viewBox="0 0 260 175" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="dawnSky" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#93c5fd"/>
+                                <stop offset="55%" stop-color="#fbcfe8"/>
+                                <stop offset="100%" stop-color="#fde68a"/>
+                            </linearGradient>
+                        </defs>
+                        <rect width="260" height="118" fill="url(#dawnSky)"/>
+                        <!-- 剛升起的朝陽與光芒 -->
+                        <circle cx="130" cy="116" r="30" fill="#fde047"/>
+                        <line x1="130" y1="68" x2="130" y2="80" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
+                        <line x1="94" y1="84" x2="103" y2="92" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
+                        <line x1="166" y1="84" x2="157" y2="92" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
+                        <line x1="80" y1="108" x2="92" y2="110" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
+                        <line x1="180" y1="108" x2="168" y2="110" stroke="#fbbf24" stroke-width="3.5" stroke-linecap="round"/>
+                        <!-- 晨飛海鷗 -->
+                        <path d="M46 46 Q53 38 60 46 Q67 38 74 46" stroke="#475569" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                        <path d="M188 38 Q194 31 200 38 Q206 31 212 38" stroke="#475569" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                        <!-- 清晨大海與倒影 -->
+                        <rect x="0" y="116" width="260" height="59" fill="#38bdf8"/>
+                        <rect x="98" y="124" width="64" height="6" rx="3" fill="#fef08a"/>
+                        <rect x="108" y="138" width="44" height="5" rx="2.5" fill="#fde68a" opacity="0.85"/>
+                        <rect x="116" y="152" width="28" height="4" rx="2" fill="#fef9c3" opacity="0.75"/>
+                    </svg>`
+            },
+            {
+                id: 'wake_brush',
+                caption: '早上起床刷牙',
+                period: 'AM',
+                hours24: [6],
+                periodHint: '早上太陽升起起床刷牙，屬於「上午」時間',
+                svg: `
+                    <svg viewBox="0 0 260 175" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="260" height="175" fill="#e0f2fe"/>
+                        <rect x="164" y="16" width="76" height="62" rx="6" fill="#7dd3fc" stroke="#ffffff" stroke-width="5"/>
+                        <circle cx="202" cy="68" r="19" fill="#fde047"/>
+                        <line x1="202" y1="35" x2="202" y2="43" stroke="#facc15" stroke-width="3" stroke-linecap="round"/>
+                        <line x1="179" y1="49" x2="185" y2="53" stroke="#facc15" stroke-width="3" stroke-linecap="round"/>
+                        <line x1="225" y1="49" x2="219" y2="53" stroke="#facc15" stroke-width="3" stroke-linecap="round"/>
+                        <rect x="164" y="68" width="76" height="10" fill="#86efac"/>
+                        <!-- 浴室圓鏡 -->
+                        <ellipse cx="86" cy="64" rx="44" ry="42" fill="#f0f9ff" stroke="#38bdf8" stroke-width="6"/>
+                        <circle cx="86" cy="70" r="24" fill="#fed7aa"/>
+                        <path d="M62 66 Q86 38 110 66" fill="#78350f"/>
+                        <circle cx="77" cy="67" r="3" fill="#1e293b"/>
+                        <circle cx="95" cy="67" r="3" fill="#1e293b"/>
+                        <circle cx="84" cy="80" r="5" fill="#ffffff"/>
+                        <circle cx="90" cy="81" r="4.5" fill="#ffffff"/>
+                        <circle cx="79" cy="82" r="3.5" fill="#ffffff"/>
+                        <line x1="88" y1="81" x2="128" y2="95" stroke="#fb7185" stroke-width="5" stroke-linecap="round"/>
+                        <!-- 洗手台與漱口杯 -->
+                        <rect x="18" y="128" width="224" height="47" fill="#ffffff" stroke="#bae6fd" stroke-width="3"/>
+                        <path d="M44 128 Q86 158 128 128 Z" fill="#e0f2fe" stroke="#7dd3fc" stroke-width="3"/>
+                        <rect x="168" y="102" width="26" height="28" rx="4" fill="#34d399"/>
+                        <line x1="176" y1="84" x2="180" y2="102" stroke="#f97316" stroke-width="4" stroke-linecap="round"/>
+                    </svg>`
+            },
+            {
+                id: 'breakfast',
+                caption: '吃早餐',
+                period: 'AM',
+                hours24: [7],
+                periodHint: '早上在陽光下吃早餐，屬於「上午」時間',
+                svg: `
+                    <svg viewBox="0 0 260 175" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="260" height="175" fill="#fefce8"/>
+                        <rect x="24" y="14" width="90" height="66" rx="6" fill="#bae6fd" stroke="#f59e0b" stroke-width="4"/>
+                        <circle cx="52" cy="40" r="14" fill="#facc15"/>
+                        <path d="M76 54 Q88 42 102 54 Q108 58 100 62 L74 62 Q68 58 76 54 Z" fill="#ffffff"/>
+                        <line x1="69" y1="14" x2="69" y2="80" stroke="#f59e0b" stroke-width="3"/>
+                        <!-- 早餐桌 -->
+                        <rect x="12" y="110" width="236" height="65" rx="10" fill="#fde68a" stroke="#f59e0b" stroke-width="3"/>
+                        <!-- 多士與太陽蛋 -->
+                        <ellipse cx="102" cy="136" rx="54" ry="22" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/>
+                        <rect x="64" y="114" width="38" height="32" rx="8" fill="#f59e0b"/>
+                        <rect x="69" y="119" width="28" height="22" rx="5" fill="#fef3c7"/>
+                        <ellipse cx="124" cy="133" rx="20" ry="13" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+                        <circle cx="124" cy="132" r="8" fill="#fbbf24"/>
+                        <!-- 溫牛奶盒 -->
+                        <rect x="184" y="88" width="38" height="52" rx="5" fill="#38bdf8" stroke="#0284c7" stroke-width="2.5"/>
+                        <polygon points="184,88 203,74 222,88" fill="#bae6fd" stroke="#0284c7" stroke-width="2.5"/>
+                        <rect x="190" y="104" width="26" height="22" rx="3" fill="#ffffff"/>
+                        <text x="203" y="119" text-anchor="middle" fill="#0369a1" font-size="10" font-weight="900">MILK</text>
+                    </svg>`
+            },
+            {
+                id: 'go_school',
+                caption: '背書包上學',
+                period: 'AM',
+                hours24: [8],
+                periodHint: '早上背著書包走到學校門口上學，屬於「上午」時間',
+                svg: `
+                    <svg viewBox="0 0 260 175" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="260" height="122" fill="#bae6fd"/>
+                        <circle cx="222" cy="34" r="17" fill="#fde047"/>
+                        <ellipse cx="56" cy="34" rx="22" ry="10" fill="#ffffff"/>
+                        <!-- 學校大門建築 -->
+                        <rect x="116" y="48" width="124" height="76" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="3"/>
+                        <polygon points="108,52 178,22 248,52" fill="#ef4444"/>
+                        <rect x="158" y="84" width="40" height="40" rx="3" fill="#93c5fd" stroke="#2563eb" stroke-width="2.5"/>
+                        <rect x="148" y="58" width="60" height="18" rx="4" fill="#ffffff" stroke="#f59e0b" stroke-width="2"/>
+                        <text x="178" y="71" text-anchor="middle" fill="#b45309" font-size="11" font-weight="900">小學</text>
+                        <!-- 步道 -->
+                        <rect x="0" y="122" width="260" height="53" fill="#cbd5e1"/>
+                        <rect x="0" y="122" width="260" height="8" fill="#86efac"/>
+                        <!-- 背書包開心上學的小朋友 -->
+                        <rect x="34" y="96" width="20" height="28" rx="6" fill="#2563eb"/>
+                        <circle cx="62" cy="76" r="17" fill="#fed7aa"/>
+                        <path d="M46 72 Q62 50 78 72" fill="#451a03"/>
+                        <circle cx="66" cy="75" r="2.5" fill="#1e293b"/>
+                        <path d="M62 83 Q67 87 72 83" stroke="#e11d48" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+                        <rect x="48" y="93" width="26" height="32" rx="8" fill="#ffffff" stroke="#38bdf8" stroke-width="2.5"/>
+                        <line x1="56" y1="125" x2="50" y2="152" stroke="#1e3a8a" stroke-width="6" stroke-linecap="round"/>
+                        <line x1="66" y1="125" x2="76" y2="150" stroke="#1e3a8a" stroke-width="6" stroke-linecap="round"/>
+                    </svg>`
+            },
+            {
+                id: 'classroom',
+                caption: '上午在課室上課',
+                period: 'AM',
+                hours24: [9],
+                periodHint: '上午在課室上課，屬於「上午」時間',
+                svg: `
+                    <svg viewBox="0 0 260 175" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="260" height="175" fill="#f0fdf4"/>
+                        <!-- 黑板 -->
+                        <rect x="18" y="16" width="144" height="86" rx="6" fill="#15803d" stroke="#b45309" stroke-width="6"/>
+                        <text x="38" y="52" fill="#ffffff" font-size="20" font-weight="900">12 + 8 = 20</text>
+                        <text x="46" y="82" fill="#fef08a" font-size="16" font-weight="700">上午上課！</text>
+                        <!-- 明亮課室窗 -->
+                        <rect x="178" y="18" width="64" height="72" rx="6" fill="#7dd3fc" stroke="#94a3b8" stroke-width="4"/>
+                        <circle cx="218" cy="38" r="11" fill="#fde047"/>
+                        <ellipse cx="198" cy="64" rx="14" ry="8" fill="#ffffff"/>
+                        <!-- 課桌與書本 -->
+                        <rect x="16" y="122" width="228" height="53" rx="6" fill="#fcd34d" stroke="#d97706" stroke-width="3"/>
+                        <path d="M74 114 L126 122 L126 156 L74 148 Z" fill="#ffffff" stroke="#38bdf8" stroke-width="3"/>
+                        <path d="M178 114 L126 122 L126 156 L178 148 Z" fill="#f8fafc" stroke="#38bdf8" stroke-width="3"/>
+                        <line x1="86" y1="126" x2="116" y2="130" stroke="#94a3b8" stroke-width="2.5"/>
+                        <line x1="86" y1="136" x2="116" y2="140" stroke="#94a3b8" stroke-width="2.5"/>
+                        <rect x="196" y="136" width="38" height="8" rx="2" fill="#fb7185" transform="rotate(-18 196 136)"/>
+                    </svg>`
+            },
+            {
+                id: 'recess',
+                caption: '上午小息玩耍',
+                period: 'AM',
+                hours24: [10],
+                periodHint: '上午小息在操場跳繩玩耍，屬於「上午」時間',
+                svg: `
+                    <svg viewBox="0 0 260 175" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="260" height="114" fill="#7dd3fc"/>
+                        <circle cx="44" cy="34" r="17" fill="#fde047"/>
+                        <ellipse cx="194" cy="34" rx="24" ry="11" fill="#ffffff"/>
+                        <!-- 操場地面 -->
+                        <rect x="0" y="114" width="260" height="61" fill="#fde68a"/>
+                        <line x1="0" y1="134" x2="260" y2="134" stroke="#ffffff" stroke-width="4" stroke-dasharray="14 10"/>
+                        <!-- 跳繩弧線 -->
+                        <path d="M78 114 Q130 16 182 114" stroke="#ef4444" stroke-width="3.5" fill="none"/>
+                        <!-- 跳繩小朋友 -->
+                        <circle cx="130" cy="64" r="16" fill="#fed7aa"/>
+                        <path d="M114 60 Q130 40 146 60" fill="#7c2d12"/>
+                        <circle cx="124" cy="63" r="2.5" fill="#1e293b"/>
+                        <circle cx="136" cy="63" r="2.5" fill="#1e293b"/>
+                        <path d="M124 72 Q130 77 136 72" stroke="#e11d48" stroke-width="2.5" fill="none"/>
+                        <rect x="116" y="80" width="28" height="32" rx="8" fill="#34d399"/>
+                        <line x1="116" y1="88" x2="80" y2="112" stroke="#fed7aa" stroke-width="6" stroke-linecap="round"/>
+                        <line x1="144" y1="88" x2="180" y2="112" stroke="#fed7aa" stroke-width="6" stroke-linecap="round"/>
+                        <line x1="124" y1="112" x2="118" y2="136" stroke="#2563eb" stroke-width="6" stroke-linecap="round"/>
+                        <line x1="136" y1="112" x2="142" y2="136" stroke="#2563eb" stroke-width="6" stroke-linecap="round"/>
+                        <!-- 彩色皮球 -->
+                        <circle cx="216" cy="144" r="16" fill="#f472b6" stroke="#ffffff" stroke-width="2.5"/>
+                        <path d="M204 134 Q216 144 228 154" stroke="#fde047" stroke-width="3" fill="none"/>
+                    </svg>`
+            },
+            {
+                id: 'library',
+                caption: '上午在圖書館看書',
+                period: 'AM',
+                hours24: [11],
+                periodHint: '上午在明亮的圖書館閱讀故事書，屬於「上午」時間',
+                svg: `
+                    <svg viewBox="0 0 260 175" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="260" height="175" fill="#fffbeb"/>
+                        <!-- 書架 -->
+                        <rect x="16" y="14" width="136" height="96" rx="4" fill="#d97706" stroke="#92400e" stroke-width="3"/>
+                        <rect x="24" y="22" width="120" height="36" fill="#fef3c7"/>
+                        <rect x="24" y="66" width="120" height="36" fill="#fef3c7"/>
+                        <!-- 彩色圖書 -->
+                        <rect x="28" y="26" width="12" height="32" fill="#ef4444"/>
+                        <rect x="42" y="30" width="12" height="28" fill="#3b82f6"/>
+                        <rect x="56" y="24" width="14" height="34" fill="#22c55e"/>
+                        <rect x="72" y="28" width="12" height="30" fill="#a855f7"/>
+                        <rect x="88" y="26" width="14" height="32" fill="#f97316"/>
+                        <rect x="106" y="30" width="12" height="28" fill="#14b8a6"/>
+                        <rect x="30" y="70" width="14" height="32" fill="#ec4899"/>
+                        <rect x="46" y="74" width="12" height="28" fill="#0ea5e9"/>
+                        <rect x="62" y="68" width="14" height="34" fill="#eab308"/>
+                        <rect x="80" y="72" width="12" height="30" fill="#6366f1"/>
+                        <!-- 明亮窗戶 -->
+                        <rect x="168" y="16" width="76" height="78" rx="6" fill="#7dd3fc" stroke="#cbd5e1" stroke-width="4"/>
+                        <circle cx="206" cy="38" r="13" fill="#fde047"/>
+                        <!-- 閱覽桌與翻開的故事書 -->
+                        <rect x="12" y="122" width="236" height="53" rx="6" fill="#fed7aa" stroke="#ea580c" stroke-width="3"/>
+                        <path d="M72 114 Q102 104 130 116 L130 156 Q102 146 72 154 Z" fill="#ffffff" stroke="#38bdf8" stroke-width="3"/>
+                        <path d="M188 114 Q158 104 130 116 L130 156 Q158 146 188 154 Z" fill="#f8fafc" stroke="#38bdf8" stroke-width="3"/>
+                        <line x1="84" y1="126" x2="118" y2="128" stroke="#94a3b8" stroke-width="2.5"/>
+                        <line x1="84" y1="138" x2="118" y2="140" stroke="#94a3b8" stroke-width="2.5"/>
+                        <circle cx="158" cy="134" r="10" fill="#fbbf24"/>
+                    </svg>`
+            },
+            {
+                id: 'lunch',
+                caption: '吃午飯',
+                period: 'PM',
+                hours24: [12],
+                periodHint: '中午太陽高掛，吃午飯屬於「下午 12 時多」（24小時制維持 12 時）',
+                svg: `
+                    <svg viewBox="0 0 260 175" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="260" height="175" fill="#fffbeb"/>
+                        <!-- 中午高掛大太陽窗 -->
+                        <rect x="150" y="12" width="90" height="74" rx="6" fill="#60a5fa" stroke="#3b82f6" stroke-width="4"/>
+                        <circle cx="195" cy="32" r="14" fill="#fde047"/>
+                        <ellipse cx="174" cy="64" rx="16" ry="9" fill="#ffffff"/>
+                        <ellipse cx="216" cy="68" rx="14" ry="8" fill="#ffffff"/>
+                        <!-- 開心吃午飯小朋友 -->
+                        <circle cx="94" cy="68" r="27" fill="#fed7aa"/>
+                        <path d="M66 62 Q94 28 122 62 Q110 46 94 48 Q78 46 66 62 Z" fill="#7c2d12"/>
+                        <circle cx="84" cy="68" r="3" fill="#1e293b"/>
+                        <circle cx="104" cy="68" r="3" fill="#1e293b"/>
+                        <path d="M86 79 Q94 87 102 79" stroke="#e11d48" stroke-width="3" fill="none" stroke-linecap="round"/>
+                        <rect x="72" y="95" width="44" height="32" rx="12" fill="#fb923c"/>
+                        <!-- 午餐桌、便當與湯碗 -->
+                        <rect x="14" y="114" width="232" height="61" rx="8" fill="#f5d0fe" stroke="#d946ef" stroke-width="2.5"/>
+                        <rect x="52" y="122" width="84" height="42" rx="8" fill="#ffffff" stroke="#38bdf8" stroke-width="3"/>
+                        <rect x="58" y="128" width="34" height="30" rx="4" fill="#f8fafc" stroke="#e2e8f0"/>
+                        <circle cx="108" cy="136" r="8" fill="#22c55e"/>
+                        <circle cx="120" cy="144" r="8" fill="#f97316"/>
+                        <circle cx="106" cy="150" r="7" fill="#4ade80"/>
+                        <!-- 熱湯碗 -->
+                        <path d="M164 134 Q190 166 216 134 Z" fill="#f59e0b"/>
+                        <ellipse cx="190" cy="134" rx="26" ry="8" fill="#fef3c7"/>
+                    </svg>`
+            },
+            {
+                id: 'art_class',
+                caption: '下午美術課',
+                period: 'PM',
+                hours24: [14],
+                periodHint: '下午上美術課，屬於「下午」時間（時數要加 12）',
+                svg: `
+                    <svg viewBox="0 0 260 175" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="260" height="175" fill="#fdf2f8"/>
+                        <!-- 午後陽光窗 -->
+                        <rect x="172" y="14" width="72" height="68" rx="6" fill="#93c5fd" stroke="#f472b6" stroke-width="4"/>
+                        <circle cx="218" cy="40" r="13" fill="#fde047"/>
+                        <!-- 畫架與風景畫 -->
+                        <line x1="88" y1="20" x2="54" y2="164" stroke="#92400e" stroke-width="5" stroke-linecap="round"/>
+                        <line x1="88" y1="20" x2="122" y2="164" stroke="#92400e" stroke-width="5" stroke-linecap="round"/>
+                        <rect x="34" y="34" width="108" height="82" rx="4" fill="#ffffff" stroke="#b45309" stroke-width="5"/>
+                        <rect x="40" y="40" width="96" height="44" fill="#bae6fd"/>
+                        <circle cx="116" cy="54" r="10" fill="#fde047"/>
+                        <polygon points="40,84 68,54 96,84" fill="#22c55e"/>
+                        <polygon points="78,84 108,58 136,84" fill="#16a34a"/>
+                        <rect x="40" y="84" width="96" height="26" fill="#86efac"/>
+                        <!-- 調色盤與畫筆 -->
+                        <ellipse cx="196" cy="134" rx="42" ry="26" fill="#fde68a" stroke="#d97706" stroke-width="3"/>
+                        <circle cx="174" cy="126" r="7" fill="#ef4444"/>
+                        <circle cx="192" cy="118" r="7" fill="#3b82f6"/>
+                        <circle cx="212" cy="122" r="7" fill="#22c55e"/>
+                        <circle cx="222" cy="138" r="7" fill="#a855f7"/>
+                        <circle cx="180" cy="144" r="6" fill="#ffffff" stroke="#d97706" stroke-width="2"/>
+                        <line x1="194" y1="148" x2="242" y2="96" stroke="#78350f" stroke-width="5" stroke-linecap="round"/>
+                        <polygon points="242,96 250,86 247,99" fill="#ef4444"/>
+                    </svg>`
+            },
+            {
+                id: 'after_school',
+                caption: '放學回家',
+                period: 'PM',
+                hours24: [15],
+                periodHint: '下午放學揮手回家，屬於「下午」時間（時數要加 12）',
+                svg: `
+                    <svg viewBox="0 0 260 175" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="260" height="122" fill="#fed7aa"/>
+                        <circle cx="42" cy="40" r="18" fill="#facc15"/>
+                        <!-- 身後校舍 -->
+                        <rect x="18" y="64" width="96" height="60" rx="4" fill="#fef3c7" stroke="#d97706" stroke-width="3"/>
+                        <polygon points="12,68 66,42 120,68" fill="#ef4444"/>
+                        <rect x="52" y="92" width="28" height="32" fill="#93c5fd" stroke="#2563eb" stroke-width="2"/>
+                        <!-- 回家小路 -->
+                        <rect x="0" y="122" width="260" height="53" fill="#e2e8f0"/>
+                        <rect x="0" y="122" width="260" height="8" fill="#4ade80"/>
+                        <!-- 揮手再見回家的小朋友 -->
+                        <rect x="148" y="94" width="18" height="28" rx="6" fill="#f43f5e"/>
+                        <circle cx="176" cy="74" r="17" fill="#fed7aa"/>
+                        <path d="M160 70 Q176 48 192 70" fill="#78350f"/>
+                        <circle cx="180" cy="73" r="2.5" fill="#1e293b"/>
+                        <path d="M174 82 Q180 86 186 82" stroke="#e11d48" stroke-width="2.2" fill="none"/>
+                        <rect x="162" y="92" width="28" height="32" rx="8" fill="#ffffff" stroke="#38bdf8" stroke-width="2.5"/>
+                        <!-- 揮動的手 -->
+                        <line x1="190" y1="98" x2="218" y2="76" stroke="#fed7aa" stroke-width="6" stroke-linecap="round"/>
+                        <text x="206" y="64" fill="#be123c" font-size="14" font-weight="900">Bye!</text>
+                        <line x1="170" y1="124" x2="164" y2="152" stroke="#1e3a8a" stroke-width="6" stroke-linecap="round"/>
+                        <line x1="182" y1="124" x2="192" y2="150" stroke="#1e3a8a" stroke-width="6" stroke-linecap="round"/>
+                    </svg>`
+            },
+            {
+                id: 'park_soccer',
+                caption: '下午公園踢足球',
+                period: 'PM',
+                hours24: [16],
+                periodHint: '下午在公園草地踢足球，屬於「下午」時間（時數要加 12）',
+                svg: `
+                    <svg viewBox="0 0 260 175" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="260" height="106" fill="#7dd3fc"/>
+                        <circle cx="218" cy="36" r="17" fill="#fde047"/>
+                        <ellipse cx="68" cy="34" rx="22" ry="10" fill="#ffffff"/>
+                        <!-- 綠草足球場 -->
+                        <rect x="0" y="106" width="260" height="69" fill="#22c55e"/>
+                        <rect x="0" y="138" width="260" height="37" fill="#4ade80" opacity="0.45"/>
+                        <!-- 球門與球網 -->
+                        <rect x="156" y="64" width="84" height="58" fill="#ffffff" fill-opacity="0.35" stroke="#ffffff" stroke-width="5"/>
+                        <line x1="177" y1="64" x2="177" y2="122" stroke="#ffffff" stroke-width="1.5"/>
+                        <line x1="198" y1="64" x2="198" y2="122" stroke="#ffffff" stroke-width="1.5"/>
+                        <line x1="219" y1="64" x2="219" y2="122" stroke="#ffffff" stroke-width="1.5"/>
+                        <line x1="156" y1="84" x2="240" y2="84" stroke="#ffffff" stroke-width="1.5"/>
+                        <line x1="156" y1="104" x2="240" y2="104" stroke="#ffffff" stroke-width="1.5"/>
+                        <!-- 飛向球門的足球 -->
+                        <path d="M54 144 Q102 106 142 104" stroke="#ffffff" stroke-width="3" stroke-dasharray="6 5" fill="none"/>
+                        <circle cx="96" cy="128" r="20" fill="#ffffff" stroke="#1e293b" stroke-width="2.5"/>
+                        <polygon points="96,118 105,125 101,135 91,135 87,125" fill="#1e293b"/>
+                        <line x1="96" y1="108" x2="96" y2="118" stroke="#1e293b" stroke-width="2"/>
+                        <line x1="105" y1="125" x2="115" y2="123" stroke="#1e293b" stroke-width="2"/>
+                        <line x1="87" y1="125" x2="77" y2="123" stroke="#1e293b" stroke-width="2"/>
+                    </svg>`
+            },
+            {
+                id: 'sunset',
+                caption: '黃昏欣賞日落',
+                period: 'PM',
+                hours24: [17, 18],
+                periodHint: '黃昏欣賞夕陽日落屬於「下午／傍晚」（時數要加 12）',
+                svg: `
+                    <svg viewBox="0 0 260 175" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="sunsetSky" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#a855f7"/>
+                                <stop offset="48%" stop-color="#f97316"/>
+                                <stop offset="100%" stop-color="#fde047"/>
+                            </linearGradient>
+                        </defs>
+                        <rect width="260" height="120" fill="url(#sunsetSky)"/>
+                        <circle cx="130" cy="116" r="32" fill="#fef08a"/>
+                        <path d="M0 120 Q56 76 106 120 Z" fill="#7c2d12" opacity="0.85"/>
+                        <path d="M160 120 Q214 78 260 120 Z" fill="#9a3412" opacity="0.85"/>
+                        <path d="M62 42 Q68 36 74 42 Q80 36 86 42" stroke="#581c87" stroke-width="2.5" fill="none"/>
+                        <path d="M180 54 Q185 49 190 54 Q195 49 200 54" stroke="#581c87" stroke-width="2.5" fill="none"/>
+                        <rect x="0" y="120" width="260" height="55" fill="#ea580c"/>
+                        <rect x="96" y="128" width="68" height="6" rx="3" fill="#fef08a" opacity="0.9"/>
+                        <rect x="108" y="142" width="44" height="5" rx="2.5" fill="#fde047" opacity="0.8"/>
+                        <rect x="118" y="156" width="24" height="4" rx="2" fill="#fef08a" opacity="0.7"/>
+                    </svg>`
+            },
+            {
+                id: 'family_dinner',
+                caption: '一家人吃晚飯',
+                period: 'PM',
+                hours24: [19],
+                periodHint: '窗外是黑夜和月亮，一家人開燈吃晚飯屬於「晚上」（時數要加 12）',
+                svg: `
+                    <svg viewBox="0 0 260 175" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="260" height="175" fill="#fef3c7"/>
+                        <!-- 黑夜星空窗 -->
+                        <rect x="164" y="14" width="78" height="68" rx="6" fill="#1e1b4b" stroke="#78350f" stroke-width="4"/>
+                        <path d="M214 26 A13 13 0 1 0 226 42 A9 9 0 1 1 214 26 Z" fill="#fde047"/>
+                        <circle cx="182" cy="32" r="2" fill="#ffffff"/>
+                        <circle cx="194" cy="52" r="2" fill="#fef08a"/>
+                        <circle cx="178" cy="64" r="1.8" fill="#ffffff"/>
+                        <!-- 溫暖吊燈 -->
+                        <line x1="92" y1="0" x2="92" y2="26" stroke="#78350f" stroke-width="3"/>
+                        <path d="M62 46 Q92 20 122 46 Z" fill="#f59e0b"/>
+                        <ellipse cx="92" cy="48" rx="12" ry="5" fill="#fef08a"/>
+                        <!-- 晚飯桌與豐盛菜餚 -->
+                        <rect x="14" y="112" width="232" height="63" rx="8" fill="#d97706" stroke="#92400e" stroke-width="3"/>
+                        <ellipse cx="96" cy="134" rx="34" ry="18" fill="#ef4444" stroke="#991b1b" stroke-width="2.5"/>
+                        <ellipse cx="96" cy="128" rx="28" ry="10" fill="#fde68a"/>
+                        <path d="M86 108 Q90 98 86 88" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round"/>
+                        <path d="M104 108 Q108 98 104 88" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="round"/>
+                        <!-- 兩個白飯碗 -->
+                        <path d="M144 138 Q162 160 180 138 Z" fill="#38bdf8"/>
+                        <path d="M147 138 Q162 124 177 138 Z" fill="#ffffff"/>
+                        <path d="M190 138 Q208 160 226 138 Z" fill="#fb7185"/>
+                        <path d="M193 138 Q208 124 223 138 Z" fill="#ffffff"/>
+                    </svg>`
+            },
+            {
+                id: 'homework_night',
+                caption: '晚上開燈做功課',
+                period: 'PM',
+                hours24: [20],
+                periodHint: '窗外有月亮星星，晚上開檯燈做功課屬於「晚上」（時數要加 12）',
+                svg: `
+                    <svg viewBox="0 0 260 175" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="260" height="175" fill="#e0e7ff"/>
+                        <!-- 黑夜窗 -->
+                        <rect x="20" y="16" width="84" height="68" rx="6" fill="#0f172a" stroke="#64748b" stroke-width="4"/>
+                        <path d="M74 28 A13 13 0 1 0 86 44 A9 9 0 1 1 74 28 Z" fill="#fde047"/>
+                        <circle cx="38" cy="34" r="2" fill="#fef08a"/>
+                        <circle cx="52" cy="52" r="2" fill="#ffffff"/>
+                        <circle cx="36" cy="64" r="1.8" fill="#fef08a"/>
+                        <!-- 書桌 -->
+                        <rect x="12" y="114" width="236" height="61" rx="6" fill="#fed7aa" stroke="#ea580c" stroke-width="3"/>
+                        <!-- 亮著的黃光檯燈 -->
+                        <polygon points="154,68 208,68 228,128 134,128" fill="#fef08a" opacity="0.48"/>
+                        <rect x="196" y="118" width="32" height="8" rx="3" fill="#2563eb"/>
+                        <path d="M212 118 L212 72 L182 60" stroke="#2563eb" stroke-width="6" fill="none" stroke-linecap="round"/>
+                        <path d="M164 68 Q182 48 198 68 Z" fill="#3b82f6"/>
+                        <!-- 打開的功課簿與鉛筆 -->
+                        <rect x="48" y="122" width="98" height="40" rx="4" fill="#ffffff" stroke="#60a5fa" stroke-width="2.5"/>
+                        <line x1="97" y1="122" x2="97" y2="162" stroke="#93c5fd" stroke-width="2"/>
+                        <line x1="58" y1="134" x2="88" y2="134" stroke="#94a3b8" stroke-width="2.5"/>
+                        <line x1="58" y1="145" x2="88" y2="145" stroke="#94a3b8" stroke-width="2.5"/>
+                        <line x1="106" y1="134" x2="136" y2="134" stroke="#94a3b8" stroke-width="2.5"/>
+                        <line x1="106" y1="145" x2="136" y2="145" stroke="#94a3b8" stroke-width="2.5"/>
+                        <line x1="122" y1="136" x2="146" y2="106" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/>
+                    </svg>`
+            },
+            {
+                id: 'bedtime_story',
+                caption: '晚上準備睡覺',
+                period: 'PM',
+                hours24: [21, 22],
+                periodHint: '窗外是黑夜星空，晚上看床邊故事準備睡覺屬於「晚上」（時數要加 12）',
+                svg: `
+                    <svg viewBox="0 0 260 175" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="260" height="175" fill="#312e81"/>
+                        <!-- 黑夜星空窗 -->
+                        <rect x="22" y="16" width="84" height="64" rx="6" fill="#0f172a" stroke="#94a3b8" stroke-width="4"/>
+                        <path d="M76 28 A13 13 0 1 0 88 44 A9 9 0 1 1 76 28 Z" fill="#fde047"/>
+                        <circle cx="40" cy="34" r="2" fill="#ffffff"/>
+                        <circle cx="54" cy="54" r="2" fill="#fef08a"/>
+                        <circle cx="38" cy="64" r="1.8" fill="#ffffff"/>
+                        <!-- 溫馨小夜燈 -->
+                        <rect x="196" y="114" width="46" height="44" rx="4" fill="#92400e"/>
+                        <rect x="214" y="96" width="10" height="18" fill="#fbbf24"/>
+                        <path d="M198 98 L206 72 L232 72 L240 98 Z" fill="#fef08a"/>
+                        <circle cx="219" cy="86" r="26" fill="#fef08a" opacity="0.22"/>
+                        <!-- 睡床與睡前故事書 -->
+                        <rect x="18" y="102" width="14" height="58" rx="4" fill="#b45309"/>
+                        <rect x="18" y="128" width="166" height="26" rx="5" fill="#d97706"/>
+                        <rect x="174" y="118" width="12" height="42" rx="4" fill="#b45309"/>
+                        <rect x="36" y="106" width="44" height="22" rx="10" fill="#ffffff"/>
+                        <path d="M76 112 Q128 104 174 118 L174 138 L76 138 Z" fill="#a78bfa"/>
+                        <!-- 床上的故事書 -->
+                        <path d="M96 96 L124 102 L124 124 L96 118 Z" fill="#fef9c3" stroke="#f59e0b" stroke-width="2"/>
+                        <path d="M152 96 L124 102 L124 124 L152 118 Z" fill="#ffffff" stroke="#f59e0b" stroke-width="2"/>
+                    </svg>`
+            }
+        ];
+
+        /**
+         * 生成高精準度 240×240 SVG 指針時鐘
+         * - 清晰繪製全部 60 條刻度（12 條粗深色整點刻度 + 48 條清晰可逐格數的 1 分鐘刻度）
+         * - 細長鮮藍分針尖端直抵分鐘刻度環，讓三年級學生能零歧義讀出任意單分鐘（如 12、23、37、48）
+         * - 短粗深藍灰時針（附暖橘內芯）精準連動：hourAngle = (h % 12) * 30 + m * 0.5
+         */
+        function buildAnalogClockSVG(hour12, minute) {
+            const cx = 120, cy = 120;
+            const dialR = 104;
+            const minuteAngle = minute * 6;
+            const hourAngle = (hour12 % 12) * 30 + minute * 0.5;
+
+            // 生成 60 條精準刻度線（每小格皆清晰可數）
+            let ticks = '';
+            for (let i = 0; i < 60; i++) {
+                const rad = (i * 6 - 90) * (Math.PI / 180);
+                const isMajor = i % 5 === 0;
+                const innerR = isMajor ? 88 : 94;
+                const outerR = 102;
+                const x1 = (cx + innerR * Math.cos(rad)).toFixed(2);
+                const y1 = (cy + innerR * Math.sin(rad)).toFixed(2);
+                const x2 = (cx + outerR * Math.cos(rad)).toFixed(2);
+                const y2 = (cy + outerR * Math.sin(rad)).toFixed(2);
+                ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${isMajor ? '#0f172a' : '#64748b'}" stroke-width="${isMajor ? '3.2' : '1.6'}" stroke-linecap="round"/>`;
+            }
+
+            // 生成 1~12 粗體數字（內縮於刻度環內，不被指針尖端遮擋）
+            let numbers = '';
+            for (let n = 1; n <= 12; n++) {
+                const rad = (n * 30 - 90) * (Math.PI / 180);
+                const numR = 73;
+                const nx = (cx + numR * Math.cos(rad)).toFixed(2);
+                const ny = (cy + numR * Math.sin(rad) + 6.5).toFixed(2);
+                numbers += `<text x="${nx}" y="${ny}" text-anchor="middle" font-size="19" font-weight="900" fill="#0f172a" font-family="Noto Sans TC, sans-serif">${n}</text>`;
+            }
+
+            return `
+                <svg viewBox="0 0 240 240" class="w-full h-full drop-shadow-sm" xmlns="http://www.w3.org/2000/svg">
+                    <!-- 柔和外框與純白高對比錶盤 -->
+                    <circle cx="${cx}" cy="${cy}" r="115" fill="#38bdf8" stroke="#0284c7" stroke-width="3"/>
+                    <circle cx="${cx}" cy="${cy}" r="108" fill="#e0f2fe"/>
+                    <circle cx="${cx}" cy="${cy}" r="${dialR}" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+                    ${ticks}
+                    ${numbers}
+                    <!-- 時針（短・粗・深藍灰配暖橘飾線） -->
+                    <g transform="rotate(${hourAngle} ${cx} ${cy})">
+                        <polygon points="${cx},${cy - 56} ${cx - 5.2},${cy - 43} ${cx - 4.2},${cy + 12} ${cx + 4.2},${cy + 12} ${cx + 5.2},${cy - 43}" fill="#1e293b"/>
+                        <line x1="${cx}" y1="${cy - 44}" x2="${cx}" y2="${cy - 10}" stroke="#f97316" stroke-width="2.4" stroke-linecap="round"/>
+                    </g>
+                    <!-- 分針（長・纖細・亮鈷藍，針尖直抵分鐘刻度環 r=96） -->
+                    <g transform="rotate(${minuteAngle} ${cx} ${cy})">
+                        <polygon points="${cx},${cy - 96} ${cx - 2.6},${cy - 78} ${cx - 2.4},${cy + 14} ${cx + 2.4},${cy + 14} ${cx + 2.6},${cy - 78}" fill="#2563eb"/>
+                    </g>
+                    <!-- 中心軸心 -->
+                    <circle cx="${cx}" cy="${cy}" r="6.8" fill="#1e293b"/>
+                    <circle cx="${cx}" cy="${cy}" r="3.2" fill="#f97316"/>
+                </svg>
+            `;
+        }
+
+        // ==========================================
+        // 4. 關卡題數設定、格式工具與題庫生成引擎
+        // ==========================================
+        const LEVEL_INITIAL_COUNTS = {
+            1: 10,
+            2: 10,
+            3: 20, // 第三關：20 題（12 題時鐘情景 + 8 題 a.m./p.m.）
+            4: 10
+        };
+
+        const CLOCK_THEMES = [
+            { shell: 'from-teal-300 to-teal-500 border-teal-200', foot: 'bg-teal-600' },
+            { shell: 'from-sky-300 to-blue-400 border-sky-200', foot: 'bg-blue-500' },
+            { shell: 'from-emerald-300 to-green-500 border-emerald-200', foot: 'bg-emerald-600' },
+            { shell: 'from-indigo-300 to-purple-400 border-indigo-200', foot: 'bg-indigo-600' }
+        ];
+
+        // 精選清晰的非 5 倍數分鐘池（01–57，避開 58/59 以免時針太貼近下一小時造成三年級誤判）
+        const SINGLE_DIGIT_NON5_MINS = [1, 2, 3, 4, 6, 7, 8, 9];
+        const DOUBLE_DIGIT_NON5_MINS = [
+            11, 12, 13, 14, 16, 17, 18, 19,
+            21, 22, 23, 24, 26, 27, 28, 29,
+            31, 32, 33, 34, 36, 37, 38, 39,
+            41, 42, 43, 44, 46, 47, 48, 49,
+            51, 52, 53, 54, 56, 57
+        ];
+        const MULT5_MINS = [0, 15, 30, 45];
+
+        const GameState = {
+            currentLevel: 1,
+            clearedLevels: { 1: false, 2: false, 3: false, 4: false },
+            questions: [],
+            usedKeys: new Set(),
+            usedSceneIds: new Set(),
+            currentIndex: 0,
+            completedCount: 0,
+            initialCount: 10,
+            totalQuestions: 10,
+            penaltyCount: 0,
+            firstTryCorrectCount: 0,
+            currentHadMistake: false,
+            isCurrentSolved: false,
+            selectedPeriod: null // 'AM' 或 'PM'（第一關與第四關使用）
+        };
+
+        function randInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function randFrom(arr) {
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        function pad2(num) {
+            return String(Number(num)).padStart(2, '0');
+        }
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        /**
+         * 檢查原始字串是否帶有不合法的前導 0（如 "06", "01", "00"；單位數 "0" 合法）
+         */
+        function hasLeadingZero(str) {
+            return str.length > 1 && str.startsWith('0');
+        }
+
+        function convert24To12(hour24, minute) {
+            if (hour24 === 0) return { period: 'AM', hour12: 12, minute };
+            if (hour24 >= 1 && hour24 <= 11) return { period: 'AM', hour12: hour24, minute };
+            if (hour24 === 12) return { period: 'PM', hour12: 12, minute };
+            return { period: 'PM', hour12: hour24 - 12, minute };
+        }
+
+        /** 中文 12小時制（絕不補 0，整點顯示「正」） */
+        function formatChinese12h(period, hour12, minute) {
+            const pText = period === 'AM' ? '上午' : '下午';
+            const h = Number(hour12);
+            const m = Number(minute);
+            return m === 0 ? `${pText} ${h} 時正` : `${pText} ${h} 時 ${m} 分`;
+        }
+
+        /** 英文 12小時制（小時不補 0，冒號後分鐘必兩位數） */
+        function formatEnglish12h(period, hour12, minute) {
+            const suffix = period === 'AM' ? 'a.m.' : 'p.m.';
+            return `${Number(hour12)}:${pad2(minute)} ${suffix}`;
+        }
+
+        /** 24小時制（時、分皆必兩位數補 0） */
+        function format24h(hour24, minute) {
+            return `${pad2(hour24)}:${pad2(minute)}`;
+        }
+
+        function getTimeVisual(hour24) {
+            if (hour24 === 0) return { icon: '🌙', tag: '半夜凌晨・12小時報時制', cardBg: 'from-indigo-50 via-slate-50 to-sky-50 border-indigo-200' };
+            if (hour24 <= 5) return { icon: '🌙', tag: '清晨・12小時報時制', cardBg: 'from-indigo-50 via-sky-50 to-blue-50 border-indigo-200' };
+            if (hour24 <= 11) return { icon: '🌅', tag: '上午・12小時報時制', cardBg: 'from-amber-50 via-yellow-50 to-sky-50 border-amber-200' };
+            if (hour24 === 12) return { icon: '☀️', tag: '中午・12小時報時制', cardBg: 'from-amber-50 via-orange-50 to-yellow-50 border-amber-300' };
+            if (hour24 <= 17) return { icon: '☀️', tag: '下午・12小時報時制', cardBg: 'from-orange-50 via-amber-50 to-yellow-50 border-orange-200' };
+            return { icon: '🌆', tag: '晚上・12小時報時制', cardBg: 'from-purple-50 via-indigo-50 to-rose-50 border-indigo-200' };
+        }
+
+        /**
+         * 依重點題型建立不重複的時間題
+         * midnightAfter: 強制 00:01–00:59（上午 12 時多）
+         */
+        function createTimeQuestion(category, subtype = 'standard') {
+            let hour24 = 0, minute = 0;
+            let tries = 0;
+
+            while (tries < 60) {
+                tries++;
+                switch (category) {
+                    case 'midnightAfter':
+                        hour24 = 0;
+                        minute = Math.random() < 0.5 ? randFrom(SINGLE_DIGIT_NON5_MINS) : randFrom(DOUBLE_DIGIT_NON5_MINS);
+                        break;
+                    case 'noonAfter':
+                        hour24 = 12;
+                        minute = Math.random() < 0.45 ? randInt(1, 9) : randInt(10, 59);
+                        break;
+                    case 'singleDigitAm':
+                        hour24 = randInt(1, 9);
+                        minute = randInt(1, 9);
+                        break;
+                    case 'singleDigitPm':
+                        hour24 = randInt(13, 23);
+                        minute = randInt(1, 9);
+                        break;
+                    case 'exactHour': {
+                        const pool = [7, 8, 9, 12, 14, 15, 18, 20, 22];
+                        hour24 = randFrom(pool);
+                        minute = 0;
+                        break;
+                    }
+                    case 'morning':
+                        hour24 = randInt(1, 11);
+                        minute = randFrom(DOUBLE_DIGIT_NON5_MINS);
+                        break;
+                    case 'afternoon':
+                    default:
+                        hour24 = randInt(13, 23);
+                        minute = randFrom(DOUBLE_DIGIT_NON5_MINS);
+                        break;
+                }
+
+                const key = `${subtype}:${hour24}:${minute}`;
+                if (!GameState.usedKeys.has(key)) {
+                    GameState.usedKeys.add(key);
+                    break;
+                }
+            }
+
+            const info12 = convert24To12(hour24, minute);
+            return {
+                subtype,
+                category,
+                hour24,
+                minute,
+                period: info12.period,
+                hour12: info12.hour12,
+                themeIndex: randInt(0, CLOCK_THEMES.length - 1)
+            };
+        }
+
+        /**
+         * 建立第三關「指針時鐘 + 生活情景」題目
+         * minuteMode: 'singleNon5' | 'doubleNon5' | 'mult5' | 'anyNon5'
+         */
+        function createAnalogSceneQuestion(scene, minuteMode = 'anyNon5') {
+            let hour24 = randFrom(scene.hours24);
+            let minute = 12;
+            let tries = 0;
+
+            while (tries < 60) {
+                tries++;
+                hour24 = randFrom(scene.hours24);
+                if (minuteMode === 'singleNon5') {
+                    minute = randFrom(SINGLE_DIGIT_NON5_MINS);
+                } else if (minuteMode === 'doubleNon5') {
+                    minute = randFrom(DOUBLE_DIGIT_NON5_MINS);
+                } else if (minuteMode === 'mult5') {
+                    // 深夜熟睡必為 00:01~00:59，不可為 00:00
+                    minute = hour24 === 0 ? randFrom([15, 30, 45]) : randFrom(MULT5_MINS);
+                } else {
+                    minute = Math.random() < 0.3 ? randFrom(SINGLE_DIGIT_NON5_MINS) : randFrom(DOUBLE_DIGIT_NON5_MINS);
+                }
+
+                const key = `analog:${hour24}:${minute}`;
+                if (!GameState.usedKeys.has(key)) {
+                    GameState.usedKeys.add(key);
+                    break;
+                }
+            }
+
+            GameState.usedSceneIds.add(scene.id);
+            const info12 = convert24To12(hour24, minute);
+            return {
+                subtype: 'analog',
+                category: 'analogScene',
+                scene,
+                hour24,
+                minute,
+                period: info12.period,
+                hour12: info12.hour12,
+                themeIndex: randInt(0, CLOCK_THEMES.length - 1)
+            };
+        }
+
+        /**
+         * 生成各關初始題組（每關皆嚴格保證至少 1 題「上午 12 時多」00:01–00:59）
+         */
+        function generateInitialDeck(level) {
+            if (level === 3) {
+                // ========== 第三關：20 題隨機混排（12 題時鐘+情景 ＋ 8 題 a.m./p.m.） ==========
+
+                // 1) 挑選 12 個不重複情景（必含「深夜熟睡 00:xx」，再配 5 個其他上午 + 6 個下午/晚上）
+                const midnightScene = LIFE_SCENES.find(s => s.id === 'midnight_sleep');
+                const otherAmScenes = shuffleArray(LIFE_SCENES.filter(s => s.period === 'AM' && s.id !== 'midnight_sleep'));
+                const pmScenes = shuffleArray(LIFE_SCENES.filter(s => s.period === 'PM'));
+                const selected12Scenes = [midnightScene, ...otherAmScenes.slice(0, 5), ...pmScenes.slice(0, 6)];
+
+                // 12 題中確保 10 題為非 5 倍數分鐘（含 3 題個位數非 5 倍數），僅 2 題為 5 倍數
+                // 深夜熟睡固定分配非 5 倍數分鐘（00:01~00:57）
+                const other11Modes = shuffleArray([
+                    'singleNon5', 'singleNon5', 'singleNon5',
+                    'doubleNon5', 'doubleNon5', 'doubleNon5', 'doubleNon5', 'doubleNon5', 'doubleNon5',
+                    'mult5', 'mult5'
+                ]);
+
+                const analogQs = [
+                    createAnalogSceneQuestion(selected12Scenes[0], 'doubleNon5'),
+                    ...selected12Scenes.slice(1).map((scene, idx) => createAnalogSceneQuestion(scene, other11Modes[idx]))
+                ];
+
+                // 2) 建立 8 題 a.m./p.m. 題（含 12:xx a.m.、12:xx p.m.、個位數分、整點與一般非 5 倍數）
+                const ampmCategories = [
+                    'midnightAfter',
+                    'noonAfter',
+                    'singleDigitAm',
+                    'singleDigitPm',
+                    'exactHour',
+                    'morning',
+                    'afternoon',
+                    'afternoon'
+                ];
+                const ampmQs = ampmCategories.map(cat => createTimeQuestion(cat, 'ampm'));
+
+                return shuffleArray([...analogQs, ...ampmQs]);
+            }
+
+            // ========== 第一關、第二關、第四關：各 10 題（必含上午 12 時多） ==========
+            const categories = [
+                'midnightAfter',  // 保證上午 12 時多 (00:01–00:59)
+                'noonAfter',      // 中午 12:01–12:59
+                'singleDigitAm',  // 上午個位數時分
+                'singleDigitPm',  // 下午個位數分
+                'singleDigitPm',  // 再次練習下午個位數分
+                'exactHour',      // 整點 (:00 / X時正)
+                'exactHour',      // 再次練習整點
+                'morning',        // 上午一般時間
+                'afternoon',      // 下午一般時間
+                'afternoon'       // 晚上一般時間
+            ];
+
+            return shuffleArray(categories).map(cat => createTimeQuestion(cat, 'standard'));
+        }
+
+        /**
+         * 答錯自動 +1 題時，動態補充 1 題不重複的新題目
+         */
+        function generateBonusQuestion(level) {
+            const pool = ['midnightAfter', 'noonAfter', 'singleDigitAm', 'singleDigitPm', 'exactHour', 'morning', 'afternoon'];
+            if (level === 3) {
+                if (Math.random() < 0.6) {
+                    // 優先使用尚未出現過的備用生活情景；全部用完則從所有情景中配全新時間
+                    const spareScenes = LIFE_SCENES.filter(s => !GameState.usedSceneIds.has(s.id));
+                    const picked = spareScenes.length > 0 ? randFrom(spareScenes) : randFrom(LIFE_SCENES);
+                    return createAnalogSceneQuestion(picked, 'anyNon5');
+                }
+                return createTimeQuestion(randFrom(pool), 'ampm');
+            }
+            return createTimeQuestion(randFrom(pool), 'standard');
+        }
+
+        // ==========================================
+        // 5. DOM 元素參考綁定
+        // ==========================================
+        const el = {
+            tabs: [
+                document.getElementById('tab-level-1'),
+                document.getElementById('tab-level-2'),
+                document.getElementById('tab-level-3'),
+                document.getElementById('tab-level-4')
+            ],
+            clearBadges: [
+                document.getElementById('badge-clear-1'),
+                document.getElementById('badge-clear-2'),
+                document.getElementById('badge-clear-3'),
+                document.getElementById('badge-clear-4')
+            ],
+
+            gameCard: document.getElementById('game-card'),
+            resultCard: document.getElementById('result-card'),
+            progressText: document.getElementById('progress-text'),
+            progressBar: document.getElementById('progress-bar'),
+            firstTryCount: document.getElementById('first-try-count'),
+            penaltyCount: document.getElementById('penalty-count'),
+            plusOneContainer: document.getElementById('plus-one-container'),
+
+            questionNumberBadge: document.getElementById('question-number-badge'),
+            questionTypeBadge: document.getElementById('question-type-badge'),
+            correctionStatusBadge: document.getElementById('correction-status-badge'),
+            questionInstruction: document.getElementById('question-instruction'),
+
+            // 第一關
+            level1Section: document.getElementById('level-1-section'),
+            clockShell1: document.getElementById('clock-shell-1'),
+            clockFeet1: document.getElementById('clock-feet-1'),
+            clock1Hour: document.getElementById('clock-1-hour'),
+            clock1Min: document.getElementById('clock-1-min'),
+            btnAm: document.getElementById('btn-am'),
+            btnPm: document.getElementById('btn-pm'),
+            input1Hour: document.getElementById('input-1-hour'),
+            input1Min: document.getElementById('input-1-min'),
+
+            // 第二關 & 第三關
+            level23Section: document.getElementById('level-23-section'),
+            l2PromptWrap: document.getElementById('l2-prompt-wrap'),
+            l2PromptCard: document.getElementById('l2-prompt-card'),
+            l2TimeIcon: document.getElementById('l2-time-icon'),
+            l2PeriodTag: document.getElementById('l2-period-tag'),
+            l2PromptText: document.getElementById('l2-prompt-text'),
+
+            l3AmpmWrap: document.getElementById('l3-ampm-wrap'),
+            l3AmpmTime: document.getElementById('l3-ampm-time'),
+            l3AmpmSuffix: document.getElementById('l3-ampm-suffix'),
+
+            l3AnalogWrap: document.getElementById('l3-analog-wrap'),
+            l3SceneSvg: document.getElementById('l3-scene-svg'),
+            l3SceneCaption: document.getElementById('l3-scene-caption'),
+            l3AnalogSvg: document.getElementById('l3-analog-svg'),
+
+            clockShell24: document.getElementById('clock-shell-24'),
+            clockFeet24: document.getElementById('clock-feet-24'),
+            input24Hour: document.getElementById('input-24-hour'),
+            input24Min: document.getElementById('input-24-min'),
+
+            // 第四關
+            level4Section: document.getElementById('level-4-section'),
+            clockShell4: document.getElementById('clock-shell-4'),
+            clockFeet4: document.getElementById('clock-feet-4'),
+            clock4Hour: document.getElementById('clock-4-hour'),
+            clock4Min: document.getElementById('clock-4-min'),
+            input4Hour: document.getElementById('input-4-hour'),
+            input4Min: document.getElementById('input-4-min'),
+            btnL4Am: document.getElementById('btn-l4-am'),
+            btnL4Pm: document.getElementById('btn-l4-pm'),
+
+            // 回饋與主按鈕
+            feedbackBox: document.getElementById('feedback-box'),
+            feedbackIcon: document.getElementById('feedback-icon'),
+            feedbackTitle: document.getElementById('feedback-title'),
+            feedbackMessage: document.getElementById('feedback-message'),
+            btnSubmit: document.getElementById('btn-submit'),
+            btnNext: document.getElementById('btn-next'),
+
+            // 結算與工具按鈕
+            resultTrophy: document.getElementById('result-trophy'),
+            resultTitle: document.getElementById('result-title'),
+            resultSubtitle: document.getElementById('result-subtitle'),
+            masterBanner: document.getElementById('master-banner'),
+            resultStars: document.getElementById('result-stars'),
+            statTotal: document.getElementById('stat-total'),
+            statFirstTry: document.getElementById('stat-first-try'),
+            statPenalty: document.getElementById('stat-penalty'),
+            btnRestart: document.getElementById('btn-restart'),
+            btnNextLevel: document.getElementById('btn-next-level'),
+
+            btnSound: document.getElementById('btn-sound'),
+            btnGuide: document.getElementById('btn-guide'),
+            guideModal: document.getElementById('guide-modal'),
+            btnCloseGuide: document.getElementById('btn-close-guide'),
+            btnCloseGuideBottom: document.getElementById('btn-close-guide-bottom')
+        };
+
+        // ==========================================
+        // 6. 介面狀態渲染函式
+        // ==========================================
+        function updateLevelTabs() {
+            const activeStyles = {
+                1: ['bg-sky-500', 'text-white', 'border-sky-600', 'border-b-sky-700', 'shadow-md'],
+                2: ['bg-amber-400', 'text-amber-950', 'border-amber-500', 'border-b-amber-600', 'shadow-md'],
+                3: ['bg-emerald-500', 'text-white', 'border-emerald-600', 'border-b-emerald-700', 'shadow-md'],
+                4: ['bg-indigo-500', 'text-white', 'border-indigo-600', 'border-b-indigo-700', 'shadow-md']
+            };
+            const inactiveStyle = ['bg-slate-50', 'hover:bg-slate-100', 'text-slate-600', 'border-slate-200', 'border-b-slate-300'];
+            const allClasses = [...Object.values(activeStyles).flat(), ...inactiveStyle];
+
+            el.tabs.forEach((tab, idx) => {
+                const lvl = idx + 1;
+                tab.classList.remove(...allClasses);
+                if (GameState.currentLevel === lvl) {
+                    tab.classList.add(...activeStyles[lvl]);
+                } else {
+                    tab.classList.add(...inactiveStyle);
+                }
+                el.clearBadges[idx].classList.toggle('hidden', !GameState.clearedLevels[lvl]);
+            });
+        }
+
+        function updateStatusBar() {
+            const qNum = Math.min(GameState.currentIndex + 1, GameState.totalQuestions);
+            el.progressText.textContent = `第 ${qNum} / ${GameState.totalQuestions} 題`;
+            el.questionNumberBadge.textContent = `第 ${qNum} / ${GameState.totalQuestions} 題`;
+            el.firstTryCount.textContent = GameState.firstTryCorrectCount;
+            el.penaltyCount.textContent = GameState.penaltyCount;
+
+            const pct = Math.min(100, Math.round((GameState.completedCount / GameState.totalQuestions) * 100));
+            el.progressBar.style.width = `${pct}%`;
+        }
+
+        function triggerPlusOneAnimation() {
+            const badge = document.createElement('div');
+            badge.className = 'animate-plus-one px-3 py-1 rounded-full bg-rose-500 text-white font-black text-sm sm:text-base shadow-lg border-2 border-white whitespace-nowrap';
+            badge.textContent = '+1 題！';
+            el.plusOneContainer.appendChild(badge);
+            setTimeout(() => badge.remove(), 1600);
+        }
+
+        function shakeGameCard() {
+            el.gameCard.classList.remove('animate-shake');
+            void el.gameCard.offsetWidth;
+            el.gameCard.classList.add('animate-shake');
+        }
+
+        function applyClockTheme(shellEl, feetContainer, themeIdx, widthClass) {
+            const theme = CLOCK_THEMES[themeIdx % CLOCK_THEMES.length];
+            shellEl.className = `clock-shell rounded-[2rem] p-3 sm:p-3.5 bg-gradient-to-b ${theme.shell} border-4 ${widthClass}`;
+            feetContainer.querySelectorAll('.clock-foot').forEach((foot, idx) => {
+                const rot = idx === 0 ? '-rotate-12' : 'rotate-12';
+                foot.className = `clock-foot w-8 sm:w-9 h-3.5 rounded-b-full ${theme.foot} transform ${rot} shadow`;
+            });
+        }
+
+        function showFeedback(style, icon, title, htmlMessage) {
+            el.feedbackBox.classList.remove(
+                'hidden',
+                'bg-rose-50', 'border-rose-300', 'text-rose-900',
+                'bg-amber-50', 'border-amber-300', 'text-amber-900',
+                'bg-emerald-50', 'border-emerald-300', 'text-emerald-900'
+            );
+            if (style === 'error') {
+                el.feedbackBox.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-900');
+            } else if (style === 'warning') {
+                el.feedbackBox.classList.add('bg-amber-50', 'border-amber-300', 'text-amber-900');
+            } else {
+                el.feedbackBox.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-900');
+            }
+            el.feedbackIcon.textContent = icon;
+            el.feedbackTitle.textContent = title;
+            el.feedbackMessage.innerHTML = htmlMessage;
+        }
+
+        function hideFeedback() {
+            el.feedbackBox.classList.add('hidden');
+        }
+
+        function updatePeriodButtons() {
+            const activeAm = ['bg-amber-400', 'text-amber-950', 'border-amber-500', 'shadow-sm'];
+            const activePm = ['bg-indigo-500', 'text-white', 'border-indigo-600', 'shadow-sm'];
+            const inactive = ['bg-white', 'text-slate-600', 'border-transparent'];
+
+            const pairs = [
+                [el.btnAm, el.btnPm],
+                [el.btnL4Am, el.btnL4Pm]
+            ];
+
+            pairs.forEach(([amBtn, pmBtn]) => {
+                amBtn.classList.remove(...activeAm, ...inactive);
+                pmBtn.classList.remove(...activePm, ...inactive);
+                if (GameState.selectedPeriod === 'AM') {
+                    amBtn.classList.add(...activeAm);
+                    pmBtn.classList.add(...inactive);
+                } else if (GameState.selectedPeriod === 'PM') {
+                    pmBtn.classList.add(...activePm);
+                    amBtn.classList.add(...inactive);
+                } else {
+                    amBtn.classList.add(...inactive);
+                    pmBtn.classList.add(...inactive);
+                }
+            });
+        }
+
+        function setInputsDisabled(disabled) {
+            [
+                el.btnAm, el.btnPm, el.input1Hour, el.input1Min,
+                el.input24Hour, el.input24Min,
+                el.input4Hour, el.input4Min, el.btnL4Am, el.btnL4Pm
+            ].forEach(node => { node.disabled = disabled; });
+
+            document.querySelectorAll('.step-btn').forEach(btn => {
+                btn.disabled = disabled;
+                btn.classList.toggle('opacity-45', disabled);
+            });
+        }
+
+        /**
+         * 渲染目前題目
+         */
+        function renderCurrentQuestion() {
+            const q = GameState.questions[GameState.currentIndex];
+            const lvl = GameState.currentLevel;
+
+            GameState.currentHadMistake = false;
+            GameState.isCurrentSolved = false;
+            GameState.selectedPeriod = null;
+
+            el.gameCard.classList.remove('hidden');
+            el.resultCard.classList.add('hidden');
+            el.resultCard.classList.remove('flex');
+
+            updateStatusBar();
+            hideFeedback();
+            setInputsDisabled(false);
+            updatePeriodButtons();
+
+            el.correctionStatusBadge.classList.add('hidden');
+            el.btnSubmit.classList.remove('hidden');
+            el.btnSubmit.textContent = '✅ 檢查答案';
+            el.btnNext.classList.add('hidden');
+
+            el.level1Section.classList.add('hidden');
+            el.level1Section.classList.remove('flex');
+            el.level23Section.classList.add('hidden');
+            el.level23Section.classList.remove('flex');
+            el.level4Section.classList.add('hidden');
+            el.level4Section.classList.remove('flex');
+
+            if (lvl === 1) {
+                el.questionTypeBadge.textContent = '第一關：數字鐘（24小時制 ➔ 上午／下午）';
+                el.questionTypeBadge.className = 'px-3 py-1 rounded-2xl bg-sky-100 text-sky-800 font-bold text-xs sm:text-sm border border-sky-200';
+                el.questionInstruction.textContent = '看看數字鐘，用「12小時報時制」寫出時間：';
+
+                el.level1Section.classList.remove('hidden');
+                el.level1Section.classList.add('flex');
+
+                applyClockTheme(el.clockShell1, el.clockFeet1, q.themeIndex, 'w-64 sm:w-72');
+                el.clock1Hour.textContent = pad2(q.hour24);
+                el.clock1Min.textContent = pad2(q.minute);
+                el.input1Hour.value = '';
+                el.input1Min.value = '';
+
+            } else if (lvl === 2 || lvl === 3) {
+                el.level23Section.classList.remove('hidden');
+                el.level23Section.classList.add('flex');
+
+                el.l2PromptWrap.classList.add('hidden');
+                el.l3AmpmWrap.classList.add('hidden');
+                el.l3AmpmWrap.classList.remove('flex');
+                el.l3AnalogWrap.classList.add('hidden');
+
+                applyClockTheme(el.clockShell24, el.clockFeet24, q.themeIndex, 'w-full');
+                el.input24Hour.value = '';
+                el.input24Min.value = '';
+
+                if (lvl === 2) {
+                    el.questionTypeBadge.textContent = '第二關：12小時報時（上午／下午 ➔ 24小時制）';
+                    el.questionTypeBadge.className = 'px-3 py-1 rounded-2xl bg-amber-100 text-amber-900 font-bold text-xs sm:text-sm border border-amber-300';
+                    el.questionInstruction.textContent = '依時間，用「24小時報時制」在數字鐘上寫出時間：';
+
+                    el.l2PromptWrap.classList.remove('hidden');
+                    const vis = getTimeVisual(q.hour24);
+                    el.l2TimeIcon.textContent = vis.icon;
+                    el.l2PeriodTag.textContent = vis.tag;
+                    el.l2PromptCard.className = `rounded-3xl p-4 sm:p-5 bg-gradient-to-r ${vis.cardBg} border-2 shadow-sm flex items-center justify-center gap-4`;
+                    el.l2PromptText.textContent = formatChinese12h(q.period, q.hour12, q.minute);
+
+                } else if (q.subtype === 'ampm') {
+                    el.questionTypeBadge.textContent = '第三關：a.m. / p.m. ➔ 24小時制';
+                    el.questionTypeBadge.className = 'px-3 py-1 rounded-2xl bg-emerald-100 text-emerald-900 font-bold text-xs sm:text-sm border border-emerald-300';
+                    el.questionInstruction.textContent = '把下面的 a.m. / p.m. 時間，換成「24小時報時制」：';
+
+                    el.l3AmpmWrap.classList.remove('hidden');
+                    el.l3AmpmWrap.classList.add('flex');
+                    el.l3AmpmTime.textContent = `${q.hour12}:${pad2(q.minute)}`;
+                    el.l3AmpmSuffix.textContent = q.period === 'AM' ? 'a.m.' : 'p.m.';
+                    el.l3AmpmSuffix.className = q.period === 'AM'
+                        ? 'text-2xl sm:text-3xl font-black text-amber-600 tracking-tight'
+                        : 'text-2xl sm:text-3xl font-black text-indigo-700 tracking-tight';
+
+                } else {
+                    el.questionTypeBadge.textContent = '第三關：時鐘情景 ➔ 24小時制';
+                    el.questionTypeBadge.className = 'px-3 py-1 rounded-2xl bg-teal-100 text-teal-900 font-bold text-xs sm:text-sm border border-teal-300';
+                    el.questionInstruction.textContent = '看情景圖和指針時鐘，用「24小時報時制」寫出時間：';
+
+                    el.l3AnalogWrap.classList.remove('hidden');
+                    el.l3SceneSvg.innerHTML = q.scene.svg;
+                    el.l3SceneCaption.textContent = q.scene.caption;
+                    el.l3AnalogSvg.innerHTML = buildAnalogClockSVG(q.hour12, q.minute);
+                }
+
+            } else {
+                // 第四關：24小時制 ➔ a.m. / p.m.
+                el.questionTypeBadge.textContent = '第四關：轉為 a.m./p.m.（24小時制 ➔ a.m./p.m.）';
+                el.questionTypeBadge.className = 'px-3 py-1 rounded-2xl bg-indigo-100 text-indigo-900 font-bold text-xs sm:text-sm border border-indigo-200';
+                el.questionInstruction.textContent = '看看數字鐘，用「a.m. / p.m.」寫出 12 小時報時制時間：';
+
+                el.level4Section.classList.remove('hidden');
+                el.level4Section.classList.add('flex');
+
+                applyClockTheme(el.clockShell4, el.clockFeet4, q.themeIndex, 'w-64 sm:w-72');
+                el.clock4Hour.textContent = pad2(q.hour24);
+                el.clock4Min.textContent = pad2(q.minute);
+                el.input4Hour.value = '';
+                el.input4Min.value = '';
+            }
+        }
+
+        // ==========================================
+        // 7. 各關卡嚴格驗證與診斷性改正引導（不直接爆雷正確答案）
+        // ==========================================
+        function getLevel1WrongHint(q, selPeriod, hVal) {
+            if (q.hour24 === 0) {
+                return `⚠️ 常犯錯誤提醒：數字鐘的 <strong>00 時</strong> 是半夜剛開始，應該選「<strong>上午</strong>」，時數不是 0 而是 <strong>12</strong> 喔！`;
+            }
+            if (q.hour24 === 12) {
+                return `💡 小提示：數字鐘的 <strong>12 時</strong> 代表中午，應該選「<strong>下午</strong>」，時數維持 12 不變喔！`;
+            }
+            if (q.hour24 >= 13) {
+                if (selPeriod !== 'PM') {
+                    return `💡 小提示：<strong>${pad2(q.hour24)} 時</strong>（13 至 23 時）屬於「<strong>下午</strong>」，再把時數 <strong>減去 12</strong> 算算看！`;
+                }
+                if (hVal !== q.hour12) {
+                    return `💡 小提示：13 至 23 時換成下午，要把時數 <strong>減去 12</strong>（算算看：${q.hour24} − 12 = ?）！`;
+                }
+                return `💡 時段和時數答對了！再仔細檢查一下分鐘（整點填 0，個位數不補 0）喔！`;
+            }
+            if (selPeriod !== 'AM') {
+                return `💡 小提示：<strong>${pad2(q.hour24)} 時</strong>（01 至 11 時）屬於「<strong>上午</strong>」，時數照讀且不用補 0！`;
+            }
+            if (hVal !== q.hour12) {
+                return `💡 小提示：上午 01 至 11 時的時數不用加減，直接照讀（不用補 0）喔！`;
+            }
+            return `💡 時段和時數答對了！再仔細看看數字鐘的分鐘是多少喔！`;
+        }
+
+        function getLevel23WrongHint(q, hVal, mVal) {
+            // 第三關指針時鐘與生活情景的專屬引導（不直接說出答案）
+            if (q.subtype === 'analog') {
+                const minDiff = Math.abs(mVal - q.minute);
+                const readMinWrong = mVal !== q.minute;
+                const forgotAdd12 = (q.period === 'PM' && q.hour12 !== 12 && hVal === q.hour12);
+                const mistookPeriod = (q.period === 'AM' && hVal === q.hour12 + 12) || (q.period === 'PM' && q.hour12 === 12 && hVal === 0);
+
+                if (q.hour24 === 0 && hVal === 12) {
+                    return `⚠️ 看看情景圖「<strong>${q.scene.caption}</strong>」：${q.scene.periodHint}，所以 24 小時制的時數不是 12，而是 <strong>00</strong> 喔！`;
+                }
+                if (forgotAdd12) {
+                    return `💡 看看情景圖「<strong>${q.scene.caption}</strong>」！${q.scene.periodHint}，下午／晚上 1 至 11 時換成 24 小時制要 <strong>加 12</strong> 喔！`;
+                }
+                if (mistookPeriod) {
+                    return `💡 再仔細看情景圖「<strong>${q.scene.caption}</strong>」！${q.scene.periodHint}，請重新換算時數！`;
+                }
+                if (hVal === q.hour24 && readMinWrong) {
+                    if (minDiff <= 4 || (mVal % 5 === 0 && q.minute % 5 !== 0)) {
+                        return `💡 時數答對了！藍色<strong>長針（分針）</strong>只差一點點喔：先看它剛走過哪一個大數字（每大格 5 分），再一格一格數出多了幾小格！`;
+                    }
+                    return `💡 時數答對了！再仔細數一數藍色<strong>長針（分針）</strong>指著第幾小格喔（每大格 5 分、每小格 1 分）！`;
+                }
+                if (readMinWrong) {
+                    return `💡 先看情景圖「<strong>${q.scene.caption}</strong>」判斷上午或下午／晚上，再看短時針剛走過哪個數字，並一格一格數清楚藍色長分針指著第幾分鐘！`;
+                }
+            }
+
+            // 第二關 & 第三關通用換算引導
+            if (q.period === 'AM' && q.hour12 === 12) {
+                return `⚠️ 常犯錯誤提醒：「上午 12 時多 / 12:xx a.m.」是半夜新的一天開始，24 小時制的時數要寫成 <strong>00</strong> 喔！`;
+            }
+            if (q.period === 'PM' && q.hour12 === 12) {
+                if (hVal !== 12) {
+                    return `💡 中午「下午 12 時多 / 12:xx p.m.」在 24 小時制維持 <strong>12 時</strong>，不用加 12 喔！`;
+                }
+                return `💡 時數答對了！再仔細檢查一下分鐘是不是正確的兩位數喔！`;
+            }
+            if (q.period === 'PM') {
+                if (hVal === q.hour12) {
+                    return `💡 下午／晚上 1 時至 11 時換成 24 小時制，時數要 <strong>加 12</strong> 喔！（算算看：${q.hour12} + 12 = ?）`;
+                }
+                if (hVal !== q.hour24) {
+                    return `💡 再算一次！下午 <strong>${q.hour12} 時</strong>換成 24 小時制要把時數 <strong>加 12</strong>（${q.hour12} + 12 = ?）喔！`;
+                }
+                return `💡 時數答對了！再仔細檢查一下分鐘喔！`;
+            }
+            if (hVal === q.hour12 + 12) {
+                return `💡 上午／a.m. 1 時至 11 時換成 24 小時制時數不變（不用加 12），記得個位數要在前面補 0！`;
+            }
+            if (hVal !== q.hour24) {
+                return `💡 小提示：上午 1 時至 11 時換成 24 小時制時數不變，不夠兩位數記得在前面補 0！`;
+            }
+            return `💡 時數答對了！再仔細檢查一下分鐘喔！`;
+        }
+
+        function getLevel4WrongHint(q, selPeriod, hVal) {
+            if (q.hour24 === 0) {
+                return `⚠️ 常犯錯誤提醒：<strong>00 時</strong>是半夜，換成 12 小時制時數要寫 <strong>12</strong>，時段要選 <strong>a.m.</strong> 喔！`;
+            }
+            if (q.hour24 === 12) {
+                return `💡 小提示：<strong>12 時</strong>是中午，時數維持 <strong>12</strong>，時段要選 <strong>p.m.</strong> 喔！`;
+            }
+            if (q.hour24 >= 13) {
+                if (selPeriod !== 'PM') {
+                    return `💡 小提示：<strong>${pad2(q.hour24)} 時</strong>（13 至 23 時）屬於下午／晚上，要選 <strong>p.m.</strong>，再把時數 <strong>減去 12</strong>！`;
+                }
+                if (hVal !== q.hour12) {
+                    return `💡 小提示：13 至 23 時換成 <strong>p.m.</strong>，要把時數 <strong>減去 12</strong>（算算看：${q.hour24} − 12 = ?），小時不用補 0！`;
+                }
+                return `💡 小時和 p.m. 都答對了！再檢查冒號後面的兩位數分鐘喔！`;
+            }
+            if (selPeriod !== 'AM') {
+                return `💡 小提示：<strong>${pad2(q.hour24)} 時</strong>（01 至 11 時）屬於上午，要選 <strong>a.m.</strong>，小時照寫且不用補 0！`;
+            }
+            if (hVal !== q.hour12) {
+                return `💡 小提示：上午 01 至 11 時的小時不變且不用補 0，再看一次數字鐘的小時喔！`;
+            }
+            return `💡 小時和 a.m. 都答對了！再檢查冒號後面的兩位數分鐘喔！`;
+        }
+
+        function handleSubmit() {
+            if (GameState.isCurrentSolved) return;
+            const q = GameState.questions[GameState.currentIndex];
+            const lvl = GameState.currentLevel;
+
+            if (lvl === 1) {
+                // ========== 第一關嚴格驗證：時與分皆不可有前導 0 ==========
+                const hStr = el.input1Hour.value.trim();
+                const mStr = el.input1Min.value.trim();
+
+                if (!GameState.selectedPeriod) {
+                    SoundEngine.click();
+                    showFeedback('warning', '👆', '還差一步喔！', '請先點選「<strong>☀️ 上午</strong>」或「<strong>🌙 下午</strong>」再檢查答案！');
+                    shakeGameCard();
+                    return;
+                }
+                if (hStr === '' || mStr === '') {
+                    SoundEngine.click();
+                    showFeedback('warning', '✏️', '還沒填完喔！', '請在「時」和「分」的空格填上數字（整點分鐘填 0）！');
+                    shakeGameCard();
+                    return;
+                }
+
+                const hVal = parseInt(hStr, 10);
+                const mVal = parseInt(mStr, 10);
+
+                if (isNaN(hVal) || hVal < 1 || hVal > 12 || isNaN(mVal) || mVal < 0 || mVal > 59) {
+                    SoundEngine.click();
+                    showFeedback('warning', '🔢', '數字範圍不對喔！', '12 小時制的「時」是 <strong>1 至 12</strong>，「分」是 <strong>0 至 59</strong>！');
+                    shakeGameCard();
+                    return;
+                }
+
+                // 在轉數字前嚴格檢驗原始字串不可補 0
+                if (hasLeadingZero(hStr)) {
+                    processJudgment(false, q, `🚫 12小時報時制不用補 0，請把「時」前面多餘的 0 刪掉再試一次！`);
+                    return;
+                }
+                if (hasLeadingZero(mStr)) {
+                    processJudgment(false, q, `🚫 12小時報時制的分鐘不用補 0，請把「分」前面多餘的 0 刪掉再試一次！`);
+                    return;
+                }
+
+                if (GameState.selectedPeriod === q.period && hVal === q.hour12 && mVal === q.minute) {
+                    processJudgment(true, q);
+                } else {
+                    processJudgment(false, q, getLevel1WrongHint(q, GameState.selectedPeriod, hVal));
+                }
+
+            } else if (lvl === 2 || lvl === 3) {
+                // ========== 第二關 & 第三關嚴格驗證：HH 與 MM 必為兩位數補 0 ==========
+                const hStr = el.input24Hour.value.trim();
+                const mStr = el.input24Min.value.trim();
+
+                if (hStr === '' || mStr === '') {
+                    SoundEngine.click();
+                    showFeedback('warning', '✏️', '還沒填完喔！', '請在數字鐘的「時」和「分」輸入數字，或按 ▲ / ▼ 調整！');
+                    shakeGameCard();
+                    return;
+                }
+
+                const hVal = parseInt(hStr, 10);
+                const mVal = parseInt(mStr, 10);
+
+                // 攔截常見誤寫 24 時
+                if (hVal === 24) {
+                    processJudgment(false, q, `⚠️ 想一想！24小時報時制的時數只到 <strong>23</strong>，中午 12 時維持 <strong>12</strong>，半夜 12 時是 <strong>00</strong>，不會寫成 24 喔！`);
+                    return;
+                }
+
+                if (isNaN(hVal) || hVal < 0 || hVal > 23 || isNaN(mVal) || mVal < 0 || mVal > 59) {
+                    SoundEngine.click();
+                    showFeedback('warning', '🔢', '數字範圍不對喔！', '24 小時制數字鐘的「時」是 <strong>00 至 23</strong>，「分」是 <strong>00 至 59</strong>！');
+                    shakeGameCard();
+                    return;
+                }
+
+                // 嚴格檢查原始輸入字串必須為兩位數
+                if (hStr.length !== 2 || mStr.length !== 2) {
+                    processJudgment(false, q, `⚠️ <strong>24小時報時制的「時」和「分」都必須寫兩位數</strong>，不足兩位數記得在前面補 0 喔！`);
+                    return;
+                }
+
+                if (hVal === q.hour24 && mVal === q.minute && hStr === pad2(q.hour24) && mStr === pad2(q.minute)) {
+                    processJudgment(true, q);
+                } else {
+                    processJudgment(false, q, getLevel23WrongHint(q, hVal, mVal));
+                }
+
+            } else {
+                // ========== 第四關嚴格驗證：小時不補 0，分鐘必為兩位數，必選 a.m./p.m. ==========
+                const hStr = el.input4Hour.value.trim();
+                const mStr = el.input4Min.value.trim();
+
+                if (hStr === '' || mStr === '') {
+                    SoundEngine.click();
+                    showFeedback('warning', '✏️', '還沒填完喔！', '請先填上「時」和冒號後面的「分」！');
+                    shakeGameCard();
+                    return;
+                }
+                if (!GameState.selectedPeriod) {
+                    SoundEngine.click();
+                    showFeedback('warning', '👆', '還差一步喔！', '請先點選「<strong>☀️ a.m.</strong>」或「<strong>🌙 p.m.</strong>」再檢查答案！');
+                    shakeGameCard();
+                    return;
+                }
+
+                const hVal = parseInt(hStr, 10);
+                const mVal = parseInt(mStr, 10);
+
+                if (isNaN(hVal) || hVal < 1 || hVal > 12 || isNaN(mVal) || mVal < 0 || mVal > 59) {
+                    SoundEngine.click();
+                    showFeedback('warning', '🔢', '數字範圍不對喔！', '12 小時制的「時」是 <strong>1 至 12</strong>，「分」是 <strong>00 至 59</strong>！');
+                    shakeGameCard();
+                    return;
+                }
+
+                // 小時嚴格不可補 0
+                if (hasLeadingZero(hStr)) {
+                    processJudgment(false, q, `🚫 12小時制的小時不用補 0，請把小時前面多餘的 0 刪掉再試一次！`);
+                    return;
+                }
+
+                // 冒號後分鐘嚴格必須兩位數
+                if (mStr.length !== 2) {
+                    processJudgment(false, q, `⚠️ 冒號後面的分鐘一定要寫<strong>兩位數</strong>，不足 10 分記得在前面補 0 喔！`);
+                    return;
+                }
+
+                if (GameState.selectedPeriod === q.period && hVal === q.hour12 && mVal === q.minute && mStr === pad2(q.minute)) {
+                    processJudgment(true, q);
+                } else {
+                    processJudgment(false, q, getLevel4WrongHint(q, GameState.selectedPeriod, hVal));
+                }
+            }
+        }
+
+        /**
+         * 處理對錯結果：答對解鎖下一題 / 本題首次答錯自動 +1 題並強制改正
+         */
+        function processJudgment(isCorrect, q, wrongHintHtml = '') {
+            if (isCorrect) {
+                GameState.isCurrentSolved = true;
+                GameState.completedCount++;
+                setInputsDisabled(true);
+
+                const txt24 = `<span class="mono-clock text-base sm:text-lg bg-white px-2 py-0.5 rounded-lg border border-emerald-200">${format24h(q.hour24, q.minute)}</span>`;
+                const txtZh = `<strong>${formatChinese12h(q.period, q.hour12, q.minute)}</strong>`;
+                const txtEn = `<strong>${formatEnglish12h(q.period, q.hour12, q.minute)}</strong>`;
+
+                let summaryHtml = '';
+                if (GameState.currentLevel === 1) {
+                    summaryHtml = `${txt24} ＝ ${txtZh}`;
+                } else if (GameState.currentLevel === 2) {
+                    summaryHtml = `${txtZh} ＝ ${txt24}`;
+                } else if (GameState.currentLevel === 3) {
+                    summaryHtml = q.subtype === 'ampm'
+                        ? `${txtEn} ＝ ${txt24}`
+                        : `「${q.scene.caption}」${txtZh} ＝ ${txt24}`;
+                } else {
+                    summaryHtml = `${txt24} ＝ ${txtEn}`;
+                }
+
+                if (!GameState.currentHadMistake) {
+                    GameState.firstTryCorrectCount++;
+                    SoundEngine.correct();
+                    showFeedback('success', '🎉', '太棒了！一次就答對！', `完全正確！${summaryHtml}。繼續加油喔！`);
+                } else {
+                    SoundEngine.corrected();
+                    el.correctionStatusBadge.classList.add('hidden');
+                    showFeedback('success', '🌟', '改正成功！你學會了！', `做得好！標準答案是：${summaryHtml}。可以進入下一題囉！`);
+                }
+
+                updateStatusBar();
+                el.btnSubmit.classList.add('hidden');
+                el.btnNext.classList.remove('hidden');
+                el.btnNext.textContent = (GameState.completedCount >= GameState.totalQuestions)
+                    ? '查看成績 🏆'
+                    : '下一題 ➔';
+
+            } else {
+                SoundEngine.wrong();
+                shakeGameCard();
+                el.correctionStatusBadge.classList.remove('hidden');
+                el.btnSubmit.textContent = '✏️ 改正後再檢查';
+
+                let penaltyNotice = '';
+                if (!GameState.currentHadMistake) {
+                    GameState.currentHadMistake = true;
+                    GameState.penaltyCount++;
+                    GameState.totalQuestions++;
+                    GameState.questions.push(generateBonusQuestion(GameState.currentLevel));
+                    updateStatusBar();
+                    triggerPlusOneAnimation();
+                    penaltyNotice = `<div class="mt-2 inline-block px-2.5 py-1 rounded-xl bg-rose-100 text-rose-700 text-xs sm:text-sm font-black border border-rose-200">➕ 答錯自動加 1 題（本關總題數：${GameState.totalQuestions} 題），請完成改正！</div>`;
+                }
+
+                showFeedback('error', '🧐', '再想一想，改正後就能過關！', `${wrongHintHtml}${penaltyNotice}`);
+            }
+        }
+
+        function handleNext() {
+            if (!GameState.isCurrentSolved) return;
+            SoundEngine.click();
+            if (GameState.completedCount >= GameState.totalQuestions) {
+                showResultScreen();
+            } else {
+                GameState.currentIndex++;
+                renderCurrentQuestion();
+            }
+        }
+
+        function showResultScreen() {
+            const lvl = GameState.currentLevel;
+            GameState.clearedLevels[lvl] = true;
+            updateLevelTabs();
+
+            el.gameCard.classList.add('hidden');
+            el.resultCard.classList.remove('hidden');
+            el.resultCard.classList.add('flex');
+
+            const names = {
+                1: '第一關：數字鐘（10題）',
+                2: '第二關：12小時報時（10題）',
+                3: '第三關：時鐘情景與 a.m./p.m.（20題）',
+                4: '第四關：轉為 a.m./p.m.（10題）'
+            };
+
+            const allCleared = Object.values(GameState.clearedLevels).every(Boolean);
+            el.masterBanner.classList.toggle('hidden', !allCleared);
+            el.resultTrophy.textContent = allCleared ? '👑' : '🏆';
+
+            el.resultTitle.textContent = lvl === 4
+                ? '恭喜完成第四關！你是時間小達人！🎉'
+                : `恭喜通過第${['', '一', '二', '三', '四'][lvl]}關！🎉`;
+            el.resultSubtitle.textContent = `你已完成「${names[lvl]}」的所有題目與改正！`;
+
+            const acc = Math.round((GameState.firstTryCorrectCount / GameState.totalQuestions) * 100);
+            el.statTotal.textContent = `${GameState.initialCount} / ${GameState.totalQuestions} 題`;
+            el.statFirstTry.textContent = `${GameState.firstTryCorrectCount} 題 (${acc}%)`;
+            el.statPenalty.textContent = `${GameState.penaltyCount} 題`;
+
+            el.resultStars.textContent = GameState.penaltyCount === 0
+                ? '⭐⭐⭐'
+                : (GameState.penaltyCount <= (lvl === 3 ? 4 : 2) ? '⭐⭐' : '⭐');
+
+            el.btnNextLevel.textContent = lvl < 4
+                ? `挑戰第${['', '一', '二', '三', '四'][lvl + 1]}關 🚀`
+                : '回到第一關 🔄';
+
+            SoundEngine.victory();
+            ConfettiEngine.start();
+        }
+
+        function startLevel(levelNum) {
+            ConfettiEngine.stop();
+            const initCount = LEVEL_INITIAL_COUNTS[levelNum];
+            GameState.currentLevel = levelNum;
+            GameState.usedKeys = new Set();
+            GameState.usedSceneIds = new Set();
+            GameState.questions = generateInitialDeck(levelNum);
+            GameState.currentIndex = 0;
+            GameState.completedCount = 0;
+            GameState.initialCount = initCount;
+            GameState.totalQuestions = initCount;
+            GameState.penaltyCount = 0;
+            GameState.firstTryCorrectCount = 0;
+            GameState.currentHadMistake = false;
+            GameState.isCurrentSolved = false;
+            GameState.selectedPeriod = null;
+
+            updateLevelTabs();
+            renderCurrentQuestion();
+        }
+
+        // ==========================================
+        // 8. 事件監聽（觸控、滑鼠與鍵盤）
+        // ==========================================
+        el.tabs.forEach((tab, idx) => {
+            tab.addEventListener('click', () => {
+                SoundEngine.click();
+                startLevel(idx + 1);
+            });
+        });
+
+        function selectPeriod(period) {
+            if (GameState.isCurrentSolved) return;
+            SoundEngine.click();
+            GameState.selectedPeriod = period;
+            updatePeriodButtons();
+        }
+        el.btnAm.addEventListener('click', () => selectPeriod('AM'));
+        el.btnPm.addEventListener('click', () => selectPeriod('PM'));
+        el.btnL4Am.addEventListener('click', () => selectPeriod('AM'));
+        el.btnL4Pm.addEventListener('click', () => selectPeriod('PM'));
+
+        // 所有 + / − 及 ▲ / ▼ 觸控微調按鈕
+        document.querySelectorAll('.step-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (GameState.isCurrentSolved) return;
+                SoundEngine.click();
+
+                const target = btn.dataset.step;
+                const delta = parseInt(btn.dataset.delta, 10);
+
+                if (target === 'l1-hour' || target === 'l4-hour') {
+                    // 12小時制小時：1 ~ 12（不補 0）
+                    const inputEl = target === 'l1-hour' ? el.input1Hour : el.input4Hour;
+                    const raw = inputEl.value.trim();
+                    let val = raw === '' ? (delta > 0 ? 1 : 12) : parseInt(raw, 10) + delta;
+                    if (isNaN(val) || val > 12) val = 1;
+                    if (val < 1) val = 12;
+                    inputEl.value = String(val);
+                } else if (target === 'l1-min') {
+                    // 第一關中文分鐘：0 ~ 59（不補 0）
+                    const raw = el.input1Min.value.trim();
+                    let val = raw === '' ? (delta > 0 ? 0 : 59) : parseInt(raw, 10) + delta;
+                    if (isNaN(val) || val > 59) val = 0;
+                    if (val < 0) val = 59;
+                    el.input1Min.value = String(val);
+                } else if (target === 'l4-min') {
+                    // 第四關 a.m./p.m. 分鐘：按鈕自動補成兩位數 00 ~ 59
+                    const raw = el.input4Min.value.trim();
+                    let val = raw === '' ? (delta > 0 ? 0 : 59) : parseInt(raw, 10) + delta;
+                    if (isNaN(val) || val > 59) val = 0;
+                    if (val < 0) val = 59;
+                    el.input4Min.value = pad2(val);
+                } else if (target === 'l24-hour') {
+                    // 第二/三關 24小時制小時：按鈕自動補成兩位數 00 ~ 23
+                    const raw = el.input24Hour.value.trim();
+                    let val = raw === '' ? (delta > 0 ? 0 : 23) : parseInt(raw, 10) + delta;
+                    if (isNaN(val) || val > 23) val = 0;
+                    if (val < 0) val = 23;
+                    el.input24Hour.value = pad2(val);
+                } else if (target === 'l24-min') {
+                    // 第二/三關 24小時制分鐘：按鈕自動補成兩位數 00 ~ 59
+                    const raw = el.input24Min.value.trim();
+                    let val = raw === '' ? (delta > 0 ? 0 : 59) : parseInt(raw, 10) + delta;
+                    if (isNaN(val) || val > 59) val = 0;
+                    if (val < 0) val = 59;
+                    el.input24Min.value = pad2(val);
+                }
+            });
+        });
+
+        // 鍵盤輸入過濾：僅保留數字最多 2 碼，保留原始字串以嚴格驗證補 0 規則
+        [el.input1Hour, el.input1Min, el.input24Hour, el.input24Min, el.input4Hour, el.input4Min].forEach(inp => {
+            inp.addEventListener('input', () => {
+                inp.value = inp.value.replace(/[^0-9]/g, '').slice(0, 2);
+            });
+        });
+
+        el.btnSubmit.addEventListener('click', handleSubmit);
+        el.btnNext.addEventListener('click', handleNext);
+        el.btnRestart.addEventListener('click', () => {
+            SoundEngine.click();
+            startLevel(GameState.currentLevel);
+        });
+        el.btnNextLevel.addEventListener('click', () => {
+            SoundEngine.click();
+            const target = GameState.currentLevel < 4 ? GameState.currentLevel + 1 : 1;
+            startLevel(target);
+        });
+
+        el.btnSound.addEventListener('click', () => {
+            SoundEngine.muted = !SoundEngine.muted;
+            el.btnSound.textContent = SoundEngine.muted ? '🔇' : '🔊';
+            el.btnSound.classList.toggle('bg-slate-200', SoundEngine.muted);
+            el.btnSound.classList.toggle('bg-sky-100', !SoundEngine.muted);
+            if (!SoundEngine.muted) SoundEngine.click();
+        });
+
+        // 報時小錦囊彈窗控制
+        function openGuide() {
+            SoundEngine.click();
+            el.guideModal.classList.remove('hidden');
+        }
+        function closeGuide() {
+            SoundEngine.click();
+            el.guideModal.classList.add('hidden');
+        }
+        el.btnGuide.addEventListener('click', openGuide);
+        el.btnCloseGuide.addEventListener('click', closeGuide);
+        el.btnCloseGuideBottom.addEventListener('click', closeGuide);
+        el.guideModal.addEventListener('click', (e) => {
+            if (e.target === el.guideModal) closeGuide();
+        });
+
+        // Enter 與 Escape 鍵盤操作
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !el.guideModal.classList.contains('hidden')) {
+                closeGuide();
+                return;
+            }
+            if (e.key === 'Enter') {
+                if (!el.guideModal.classList.contains('hidden')) return;
+                if (!el.resultCard.classList.contains('hidden')) return;
+                e.preventDefault();
+                if (GameState.isCurrentSolved) {
+                    handleNext();
+                } else {
+                    handleSubmit();
+                }
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            startLevel(1);
+        });
+    </script>
+</body>
+</html>
